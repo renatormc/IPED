@@ -47,6 +47,11 @@
             <artifactId>iped-rest</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>iped</groupId>
+            <artifactId>iped-mcp</artifactId>
+            <version>${project.version}</version>
+        </dependency>
       	<dependency>
           <groupId>com.beust</groupId>
           <artifactId>jcommander</artifactId>
@@ -606,6 +611,29 @@
                         </configuration>
                     </execution>
                     <execution>
+                        <id>create-mcp-jar</id>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <finalName>iped-mcp</finalName>
+                            <outputDirectory>${lib.dir}</outputDirectory>
+                            <forceCreation>true</forceCreation>
+                            <archive>
+                                <addMavenDescriptor>false</addMavenDescriptor>
+                                <manifest>
+                                    <addClasspath>true</addClasspath>
+                                    <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
+                                    <useUniqueVersions>false</useUniqueVersions>
+                                    <mainClass>iped.mcp.Main</mainClass>
+                                </manifest>
+                                <manifestEntries>
+                                    <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                                </manifestEntries>
+                            </archive>
+                        </configuration>
+                    </execution>
+                    <execution>
                         <id>create-hashdb-jar</id>
                         <goals>
                             <goal>jar</goal>
@@ -678,6 +706,32 @@
                             <chdir>.</chdir>
                             <cmdLine>-Xms1G</cmdLine>
                             <icon>${resources.dir}/launcher/iped-search-app.ico</icon>
+                            <disableVersionInfoDefaults>true</disableVersionInfoDefaults>
+                            <jre>
+                                <path>%USERPROFILE%\.iped\jre-${bundled.jre.release};%EXEDIR%\iped\jre</path>
+                                <requires64Bit>true</requires64Bit>
+                                <minVersion>25</minVersion>
+                            </jre>
+                            <messages>
+                                <jreVersionErr>This program needs Java 25 or newer.</jreVersionErr>
+                            </messages>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <!-- setup window of the MCP server (iped-mcp), copied with bin to the case folder -->
+                        <id>launcher-mcp-server</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>launch4j</goal>
+                        </goals>
+                        <configuration>
+                            <headerType>gui</headerType>
+                            <outfile>${release.dir}/bin/IPED-McpServer.exe</outfile>
+                            <dontWrapJar>true</dontWrapJar>
+                            <jar>iped\lib\iped-mcp.jar</jar>
+                            <chdir>.</chdir>
+                            <cmdLine>--gui</cmdLine>
+                            <icon>${resources.dir}/launcher/iped.ico</icon>
                             <disableVersionInfoDefaults>true</disableVersionInfoDefaults>
                             <jre>
                                 <path>%USERPROFILE%\.iped\jre-${bundled.jre.release};%EXEDIR%\iped\jre</path>

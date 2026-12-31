@@ -58,6 +58,13 @@ public class TreeResource {
     @PathParam("sourceID")
     String sourceID;
 
+    /** The resource of a source, for callers outside JAX-RS (e.g. the MCP server of iped-mcp). */
+    public static TreeResource of(String sourceID) {
+        TreeResource resource = new TreeResource();
+        resource.sourceID = sourceID;
+        return resource;
+    }
+
     @GET
     @Path("tree")
     @Produces(MediaType.APPLICATION_JSON)

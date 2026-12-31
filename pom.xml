@@ -17,6 +17,7 @@
         <module>iped-engine</module>
         <module>iped-bfac</module>
         <module>iped-rest</module>
+        <module>iped-mcp</module>
         <module>iped-app</module>
     </modules>
 

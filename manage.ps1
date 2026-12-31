@@ -20,6 +20,10 @@
                                 Serve the web API of processed case(s), using the snapshot in target\release
       rest    (same options as webapi)
                                 Serve the REST API (module iped-rest) with Swagger UI at /docs
+      mcp     [-Output <dir>] [-ExportDir <dir>] [-Print]
+                                Open the window that builds the command to start Claude Code, opencode
+                                or Antigravity with the MCP server (iped-mcp) on a case; -Print prints
+                                the setup as text instead
       web     [-ApiPort 8080]   Start the web analyzer (iped-web, Vite) against a running 'rest' server
       web build                 Build the web analyzer into iped-web\dist
       release                  Open the snapshot folder in Explorer
@@ -49,7 +53,9 @@ param(
     [int]$Port = 5005,
     [string]$Sources,
     [string]$ApiHost = '127.0.0.1',
-    [int]$ApiPort = 8080
+    [int]$ApiPort = 8080,
+    [string]$ExportDir,
+    [switch]$Print
 )
 
 $ErrorActionPreference = 'Stop'
@@ -271,6 +277,51 @@ function Invoke-Web {
     exit $LASTEXITCODE
 }
 
+# The MCP server (iped-mcp) is started by the AI agent's client, over stdio. This opens
+# its setup window (iped-mcp.jar --gui), which builds the command to start an agent CLI on
+# a case, or with -Print prints the command line and the client configuration.
+function Invoke-Mcp {
+    Initialize-Java
+    $jar = Join-Path (Get-ReleaseDir) 'lib\iped-mcp.jar'
+    if (-not (Test-Path $jar)) { Write-Fail "Snapshot not found: $jar (run: .\manage.ps1 build)" }
+    $java = Get-Java
+    $mcpArgs = @('-jar', $jar)
+    if ($Output) {
+        $case = (Resolve-Path $Output -ErrorAction SilentlyContinue).Path
+        if (-not $case -or -not (Test-Path (Join-Path $case 'iped\index'))) {
+            Write-Fail "Not a processed case: $(Join-Path $Output 'iped\index') not found"
+        }
+        $mcpArgs += "--case=$case"
+    }
+    if ($ExportDir) { $mcpArgs += "--export-dir=$([System.IO.Path]::GetFullPath($ExportDir))" }
+
+    if (-not $Print) {
+        # javaw: no console window; the paths are quoted for Start-Process, which joins the arguments
+        $guiArgs = @($mcpArgs + '--gui' | ForEach-Object { "`"$_`"" })
+        Write-Step "Opening the MCP setup window"
+        Start-Process -FilePath (Join-Path $env:JAVA_HOME 'bin\javaw.exe') -ArgumentList $guiArgs
+        return
+    }
+
+    $quoted = (@($java) + $mcpArgs | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+    Write-Step "Command (the client starts it; it talks MCP on stdin/stdout)"
+    Write-Host $quoted
+    if (-not $Output) {
+        Write-Host "No -Output: the agent opens a case with the open_case tool (give it the case folder)." -ForegroundColor Yellow
+    }
+
+    Write-Step "Claude Code (run in the folder of your project, or add --scope user)"
+    Write-Host ("claude mcp add iped -- " + $quoted)
+
+    Write-Step "opencode (opencode.json, key ""mcp"")"
+    $opencode = [ordered]@{ '$schema' = 'https://opencode.ai/config.json'; mcp = [ordered]@{ iped = [ordered]@{ type = 'local'; command = @($java) + $mcpArgs; enabled = $true } } }
+    Write-Host (ConvertTo-Json $opencode -Depth 5)
+
+    Write-Step "Claude Desktop, Cursor, VS Code... (mcpServers)"
+    $generic = [ordered]@{ mcpServers = [ordered]@{ iped = [ordered]@{ command = $java; args = $mcpArgs } } }
+    Write-Host (ConvertTo-Json $generic -Depth 5)
+}
+
 function Invoke-Release {
     $rel = Get-ReleaseDir
     if (-not (Test-Path $rel)) { Write-Fail "Snapshot not built yet: $rel" }
@@ -287,6 +338,7 @@ switch ($Command.ToLower()) {
     'analyze' { Invoke-Analyze }
     'webapi'  { Invoke-WebApi 'iped-webapi.jar' '/swagger.json' }
     'rest'    { Invoke-WebApi 'iped-rest.jar' '/docs/' }
+    'mcp'     { Invoke-Mcp }
     'web'     { Invoke-Web }
     'release' { Invoke-Release }
     'clean'   { Invoke-Mvn @('clean') }

@@ -290,6 +290,28 @@ After changing only the `iped-rest` code, a quick rebuild is enough:
 .\manage.ps1 quick rest
 ```
 
+## mcp — set up the MCP server for AI agents
+
+The MCP server (module `iped-mcp`, launcher `lib\iped-mcp.jar`) is started by
+the agent's client, so this command does not start it. It opens a window that
+builds the PowerShell command to start Claude Code, opencode or Antigravity
+with the server on a case (copy it, or open it in a new PowerShell window).
+See [mcp.md](mcp.md).
+
+```powershell
+# Open the window
+.\manage.ps1 mcp
+
+# Open it with the case and the export folder filled in
+.\manage.ps1 mcp -Output D:\cases\pen -ExportDir D:\exports\pen
+
+# Print the command line and the client configuration (JSON) instead
+.\manage.ps1 mcp -Print -Output D:\cases\pen
+```
+
+After changing only the `iped-mcp` code: `.\manage.ps1 quick mcp`. Tests:
+`.\manage.ps1 test mcp`.
+
 ## web — run the web analyzer
 
 Starts the web analyzer (`iped-web`, React + Vite) at http://localhost:5173,

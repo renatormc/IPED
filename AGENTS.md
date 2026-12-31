@@ -49,8 +49,9 @@ possible**.
 | Path | Contents |
 |---|---|
 | `iped-rest/` | REST server with Swagger UI, the base of the web analyzer |
+| `iped-mcp/` | MCP server (stdio) for AI agents (Claude Code, opencode...), reusing the services of `iped-rest` |
 | `iped-web/` | Web analyzer frontend (React + TypeScript + Vite), client of `iped-rest` |
-| `docs/` | Fork documentation (`manage-ps1.md`, `web-analyzer-plan.md`) |
+| `docs/` | Fork documentation (`manage-ps1.md`, `web-analyzer-plan.md`, `mcp.md`) |
 | `manage.ps1` | Development commands (build, tests, process, analyze, servers) |
 | `AGENTS.md` | This file |
 | `CLAUDE.md` | Imports this file for Claude Code (`@AGENTS.md`) |
@@ -59,8 +60,8 @@ Upstream files changed by the fork (keep these changes minimal):
 
 | File | Change |
 |---|---|
-| `pom.xml` | Registers the `iped-rest` module |
-| `iped-app/pom.xml` | Depends on `iped-rest` and builds `lib/iped-rest.jar` |
+| `pom.xml` | Registers the `iped-rest` and `iped-mcp` modules |
+| `iped-app/pom.xml` | Depends on `iped-rest` and `iped-mcp`, builds `lib/iped-rest.jar` and `lib/iped-mcp.jar`, and the launcher `bin/IPED-McpServer.exe` |
 | `ThirdParty.txt` | Swagger UI license |
 
 Keep these tables up to date when you create modules or change upstream files.
@@ -73,6 +74,8 @@ Keep these tables up to date when you create modules or change upstream files.
   - Rebuild one module: `.\manage.ps1 quick rest`.
   - REST server: `.\manage.ps1 rest -Output <processed case>`.
   - Web analyzer: `.\manage.ps1 web` (Node.js), with the REST server running.
+  - MCP server for AI agents: `.\manage.ps1 mcp` opens the window that builds the command to start
+    Claude Code, opencode or Antigravity on a case (see `docs/mcp.md`).
 - On Windows, use `mvnw.cmd`; the `mvnw` script in Git Bash fails its SHA-256 check.
 - A running snapshot server locks the jars in `target\release\...\lib` and makes
   the `iped-app` build fail. Do not stop processes you did not start; ask the user.
