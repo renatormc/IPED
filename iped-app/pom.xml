@@ -42,6 +42,11 @@
             <artifactId>iped-bfac</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>iped</groupId>
+            <artifactId>iped-rest</artifactId>
+            <version>${project.version}</version>
+        </dependency>
       	<dependency>
           <groupId>com.beust</groupId>
           <artifactId>jcommander</artifactId>
@@ -570,6 +575,29 @@
                                     <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
                                     <useUniqueVersions>false</useUniqueVersions>
                                     <mainClass>iped.engine.webapi.Main</mainClass>
+                                </manifest>
+                                <manifestEntries>
+                                    <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>
+                                </manifestEntries>
+                            </archive>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>create-rest-jar</id>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <finalName>iped-rest</finalName>
+                            <outputDirectory>${lib.dir}</outputDirectory>
+                            <forceCreation>true</forceCreation>
+                            <archive>
+                                <addMavenDescriptor>false</addMavenDescriptor>
+                                <manifest>
+                                    <addClasspath>true</addClasspath>
+                                    <!-- name snapshot jars as they are copied to lib (x-SNAPSHOT.jar), not with their timestamp -->
+                                    <useUniqueVersions>false</useUniqueVersions>
+                                    <mainClass>iped.rest.Main</mainClass>
                                 </manifest>
                                 <manifestEntries>
                                     <Enable-Native-Access>ALL-UNNAMED</Enable-Native-Access>

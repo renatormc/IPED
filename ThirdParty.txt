@@ -28,6 +28,10 @@ MapDB
 - Site: http://www.mapdb.org/
 - License: Apache License, Version 2.0
 
+Swagger UI
+- Site: https://github.com/swagger-api/swagger-ui
+- License: Apache License, Version 2.0
+
 Java Libpst
 - Site: https://github.com/rjohnsondev/java-libpst
 - License: Apache License, Version 2.0
