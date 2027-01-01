@@ -26,11 +26,15 @@ import iped.mcp.tools.SearchTools;
  * and stdout:
  *
  * <pre>
- * java -jar iped-mcp.jar --case=D:\cases\case1 [--case=...] [--export-dir=D:\exports]
+ * java -jar iped-mcp.jar --case=D:\cases\case1 [--case=...] [--export-dir=D:\exports] [--require-gui]
  * </pre>
  *
- * With {@code --gui} it opens instead a window that builds the command to start
- * an agent CLI (Claude Code, opencode, Antigravity) with this server on a case.
+ * With {@code --require-gui} it runs only while a setup window is open (see
+ * {@link GuiLock}): the configurations the window writes use it.
+ * <p>
+ * With {@code --gui} it opens instead a window that writes, in the folder of a
+ * case, the configuration of an agent CLI (Claude Code, opencode, Antigravity)
+ * that starts this server on the case.
  */
 public class Main {
 
@@ -55,6 +59,7 @@ public class Main {
 
         List<File> cases = new ArrayList<>();
         String sources = null;
+        boolean requireGui = false;
         for (String arg : args) {
             if (arg.startsWith("--case=")) {
                 cases.add(new File(arg.substring("--case=".length())));
@@ -62,6 +67,8 @@ public class Main {
                 sources = arg.substring("--sources=".length());
             } else if (arg.startsWith("--export-dir=")) {
                 ExportTools.setExportRoot(Path.of(arg.substring("--export-dir=".length())));
+            } else if (arg.equals("--require-gui")) {
+                requireGui = true;
             } else {
                 printHelp();
                 System.exit(arg.equals("--help") || arg.equals("-h") ? 0 : 1);
@@ -70,6 +77,15 @@ public class Main {
         if (!cases.isEmpty() && sources != null) {
             System.err.println("use --case or --sources, not both");
             System.exit(1);
+        }
+        if (requireGui) {
+            Path lock = GuiLock.defaultFile();
+            if (!GuiLock.isHeld(lock)) {
+                System.err.println("This IPED MCP server runs only while the setup window (IPED-McpServer) is open:"
+                        + " open it, then restart the agent or reconnect its MCP servers.");
+                System.exit(1);
+            }
+            GuiLock.exitWhenReleased(lock, 2000);
         }
         if (!cases.isEmpty() || sources != null) {
             try {
@@ -137,7 +153,8 @@ public class Main {
         System.err.println("                      without it, the agent opens one with the open_case tool");
         System.err.println("  --sources=<json>    file or URL with the cases: [{\"id\": ..., \"path\": ...}]");
         System.err.println("  --export-dir=<dir>  folder where exports are written (default: ~/IPED-exports)");
-        System.err.println("  --gui               open a window that builds the command to start an AI agent CLI");
-        System.err.println("                      (Claude Code, opencode, Antigravity) with this server on a case");
+        System.err.println("  --require-gui       run only while the setup window (--gui) is open, and stop when it closes");
+        System.err.println("  --gui               open a window that writes, in the folder of a case, the configuration");
+        System.err.println("                      of an AI agent CLI (Claude Code, opencode, Antigravity) for this server");
     }
 }

@@ -74,8 +74,8 @@ Keep these tables up to date when you create modules or change upstream files.
   - Rebuild one module: `.\manage.ps1 quick rest`.
   - REST server: `.\manage.ps1 rest -Output <processed case>`.
   - Web analyzer: `.\manage.ps1 web` (Node.js), with the REST server running.
-  - MCP server for AI agents: `.\manage.ps1 mcp` opens the window that builds the command to start
-    Claude Code, opencode or Antigravity on a case (see `docs/mcp.md`).
+  - MCP server for AI agents: `.\manage.ps1 mcp` opens the window that sets up a case folder for
+    Claude Code, opencode or Antigravity (see `docs/mcp.md`).
 - On Windows, use `mvnw.cmd`; the `mvnw` script in Git Bash fails its SHA-256 check.
 - A running snapshot server locks the jars in `target\release\...\lib` and makes
   the `iped-app` build fail. Do not stop processes you did not start; ask the user.

@@ -293,9 +293,10 @@ After changing only the `iped-rest` code, a quick rebuild is enough:
 ## mcp — set up the MCP server for AI agents
 
 The MCP server (module `iped-mcp`, launcher `lib\iped-mcp.jar`) is started by
-the agent's client, so this command does not start it. It opens a window that
-builds the PowerShell command to start Claude Code, opencode or Antigravity
-with the server on a case (copy it, or open it in a new PowerShell window).
+the agent's client, so this command does not start it. It opens a window with
+one button per agent (Claude Code, opencode, Antigravity): it writes that
+agent's MCP configuration and instructions in the case folder, so the agent
+started in a terminal there already has the server of the case.
 See [mcp.md](mcp.md).
 
 ```powershell

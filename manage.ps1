@@ -21,9 +21,9 @@
       rest    (same options as webapi)
                                 Serve the REST API (module iped-rest) with Swagger UI at /docs
       mcp     [-Output <dir>] [-ExportDir <dir>] [-Print]
-                                Open the window that builds the command to start Claude Code, opencode
-                                or Antigravity with the MCP server (iped-mcp) on a case; -Print prints
-                                the setup as text instead
+                                Open the window that sets up a case folder for Claude Code, opencode
+                                or Antigravity with the MCP server (iped-mcp); -Print prints the
+                                setup as text instead
       web     [-ApiPort 8080]   Start the web analyzer (iped-web, Vite) against a running 'rest' server
       web build                 Build the web analyzer into iped-web\dist
       release                  Open the snapshot folder in Explorer
@@ -278,7 +278,7 @@ function Invoke-Web {
 }
 
 # The MCP server (iped-mcp) is started by the AI agent's client, over stdio. This opens
-# its setup window (iped-mcp.jar --gui), which builds the command to start an agent CLI on
+# its setup window (iped-mcp.jar --gui), which writes the agent's configuration in the folder of
 # a case, or with -Print prints the command line and the client configuration.
 function Invoke-Mcp {
     Initialize-Java

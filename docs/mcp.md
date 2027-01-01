@@ -26,20 +26,31 @@ From the development snapshot:
 javaw -jar <release>\lib\iped-mcp.jar --gui [--case=<dir>] [--export-dir=<dir>]
 ```
 
-Choose the processed case, the export folder (default `~/IPED-exports/<case name>`) and the agent. The window
-builds a PowerShell command: **Copy command** puts it on the clipboard, **Open in PowerShell** runs it in a
-new window. The command changes to the export folder, which is also the agent's working folder, and starts
-the agent with the server set up for that case:
+Choose the processed case and the export folder (default `~/IPED-exports/<case name>`), then click the
+button of the agent: **Set up Claude Code**, **Set up opencode** or **Set up Antigravity CLI**. The window
+writes, in the **case folder**, the files that agent reads when it starts there: the MCP server `iped` for
+that case, and the instructions (a short note on the case and the workflow of the server's instructions).
+Then open a terminal in the case folder (**Open terminal in case folder**) and run the agent:
 
-| Agent | How the server is set up |
-|---|---|
-| Claude Code (`claude`) | `claude --mcp-config <file>`: this session only. Optionally `--allowedTools mcp__iped`, so the IPED tools run without asking each time |
-| opencode (`opencode`) | `$env:OPENCODE_CONFIG = <file>`: this session only; the variable is removed when opencode exits |
-| Antigravity CLI (`agy`) | `agy mcp add iped -- java -jar ...`, then `agy`. agy has no session-only option, so this registers the server `iped` for good, replacing the previous one: the last case set up wins |
+| Agent | Run | Files written in the case folder |
+|---|---|---|
+| Claude Code | `claude` | `.mcp.json` (the server), `.claude/settings.local.json` (approves the server; with the checkbox, also allows `mcp__iped`, so the IPED tools run without asking each time), `CLAUDE.md` |
+| opencode | `opencode` | `opencode.json` (key `mcp`), `AGENTS.md` |
+| Antigravity CLI | `agy` | `.agents/mcp_config.json` (workspace MCP servers), `AGENTS.md` |
 
-The configuration files are written, when the command is copied or run, to
-`%LOCALAPPDATA%\IPED\mcp\<case>-<hash>\` (one folder per case, so several cases can be open at once).
-The window uses the Java it runs with and the path of its own jar.
+Existing files are kept: the JSON files get only the `iped` entry (an invalid JSON file is reported, not
+overwritten), and `CLAUDE.md`/`AGENTS.md` only the block between `<!-- BEGIN IPED MCP ... -->` and
+`<!-- END IPED MCP -->`, replaced when the button is clicked again. The case folder must be writable.
+Claude Code and Antigravity ask once to trust the folder; Antigravity loads the workspace MCP servers only
+after that. The files have the path of the Java the window runs with and of its own jar: set up the case
+again if the case or the IPED release moves.
+
+**Keep the window open while you use the agent.** The server lines it writes have `--require-gui`, so the
+server runs only while a setup window is open. A server started with no window open exits at once, and a
+running one stops within about 2 seconds after the last window closes. Reopen the window, then restart the
+agent or reconnect its MCP servers (`/mcp` in Claude Code). Each open window holds a shared lock on
+`~/.iped-mcp/gui.lock`, which is released when its process ends. Any open window is enough, whatever case
+it shows. Cases set up before this option existed need the button clicked again.
 
 ### Other clients, or by hand
 
@@ -61,6 +72,7 @@ so keep it there.
 | `--sources=<json>` | File or URL with `[{"id": ..., "path": ...}]`, as in the REST server |
 | `--export-dir=<dir>` | The only folder the export tools write to. Default: `~/IPED-exports` |
 | `--gui` | Opens the setup window instead of the server (`--case` and `--export-dir` fill it in) |
+| `--require-gui` | Runs only while a setup window is open, and stops when the last one closes (written by the window) |
 
 ## Tools
 
@@ -109,7 +121,8 @@ Most clients pass them to the model.
 | `McpServer` | JSON-RPC 2.0 over stdio: `initialize`, `ping`, `tools/list`, `tools/call` |
 | `CaseLoader` | Opens the cases in the background with `Sources.init` |
 | `Tool`, `ToolResult`, `ToolException`, `Schema`, `Args` | Tool definition, result blocks, errors, JSON Schema, arguments |
-| `gui.SetupWindow`, `gui.AgentCommands` | The setup window (Swing) and the PowerShell commands of each agent |
+| `GuiLock` | The window's lock on `~/.iped-mcp/gui.lock`, checked by servers with `--require-gui` |
+| `gui.SetupWindow`, `gui.AgentConfig` | The setup window (Swing) and the project files of each agent |
 | `tools.*Tools` | The tools, grouped: case, search, content, bookmarks, export |
 
 The protocol is implemented with Jackson, which the build already has (no MCP SDK dependency). Tests:

@@ -6,22 +6,21 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
-import java.awt.Toolkit;
-import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.swing.BorderFactory;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -31,14 +30,19 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import iped.engine.data.IPEDSource;
+import iped.mcp.GuiLock;
 import iped.mcp.Main;
-import iped.mcp.gui.AgentCommands.Agent;
-import iped.mcp.gui.AgentCommands.Setup;
+import iped.mcp.gui.AgentConfig.Agent;
+import iped.mcp.gui.AgentConfig.Setup;
 
 /**
- * A small window that builds the PowerShell command to start an AI agent CLI
- * (Claude Code, opencode, Antigravity) with the IPED MCP server of a case:
- * {@code java -jar iped-mcp.jar --gui}.
+ * A small window that sets up a case folder for an AI agent CLI (Claude Code,
+ * opencode, Antigravity): one button per agent writes its MCP configuration and
+ * instructions in the case folder, so the agent started there finds the IPED
+ * MCP server of the case. {@code java -jar iped-mcp.jar --gui}.
+ * <p>
+ * The servers it sets up run only while a window is open: the window holds
+ * {@link GuiLock} until its process ends.
  */
 public class SetupWindow extends JFrame {
 
@@ -46,12 +50,11 @@ public class SetupWindow extends JFrame {
 
     private final JTextField caseField = new JTextField(40);
     private final JTextField exportField = new JTextField(40);
-    private final JCheckBox allowTools = new JCheckBox("Claude Code: run the IPED tools without asking each time");
-    private final JTextArea commandArea = new JTextArea(5, 60);
-    private final JLabel status = new JLabel(" ");
-    private final JButton copy = new JButton("Copy command");
-    private final JButton run = new JButton("Open in PowerShell");
-    private Agent agent = Agent.CLAUDE_CODE;
+    private final JCheckBox allowTools = new JCheckBox("Claude Code: run the IPED tools without asking each time",
+            true);
+    private final JTextArea output = new JTextArea(9, 60);
+    private final List<JButton> agentButtons = new ArrayList<>();
+    private final JButton terminal = new JButton("Open terminal in case folder");
 
     /** Export folder chosen by the user: it no longer follows the case folder. */
     private boolean exportEdited;
@@ -61,7 +64,7 @@ public class SetupWindow extends JFrame {
     private final String jar;
 
     public SetupWindow(File caseDir, File exportDir) {
-        super("IPED MCP - start an AI agent on a case");
+        super("IPED MCP - set up an AI agent on a case");
         java = javaExecutable();
         jar = jarPath();
 
@@ -74,71 +77,61 @@ public class SetupWindow extends JFrame {
         addRow(form, c, 0, "Processed case:", caseField, browse(caseField, "Folder of the processed case"));
         addRow(form, c, 1, "Export folder:", exportField, browse(exportField, "Folder for exports and notes"));
 
+        c.gridx = 1;
+        c.gridy = 2;
+        c.gridwidth = 2;
+        c.weightx = 0;
+        c.fill = GridBagConstraints.NONE;
+        form.add(allowTools, c);
+
         JPanel agents = new JPanel();
-        ButtonGroup group = new ButtonGroup();
         for (Agent a : Agent.values()) {
-            JRadioButton b = new JRadioButton(a.label, a == agent);
-            b.addActionListener(e -> {
-                agent = a;
-                refresh();
-            });
-            group.add(b);
+            JButton b = new JButton("Set up " + a.label);
+            b.setToolTipText("Writes the " + a.label + " configuration and instructions in the case folder");
+            b.addActionListener(e -> setUp(a));
+            agentButtons.add(b);
             agents.add(b);
         }
         c.gridx = 0;
-        c.gridy = 2;
-        c.weightx = 0;
-        c.fill = GridBagConstraints.NONE;
-        form.add(new JLabel("Agent:"), c);
-        c.gridx = 1;
-        c.gridwidth = 2;
-        form.add(agents, c);
-        c.gridwidth = 1;
-
-        c.gridx = 1;
         c.gridy = 3;
-        c.gridwidth = 2;
-        form.add(allowTools, c);
-        c.gridwidth = 1;
-        allowTools.addActionListener(e -> refresh());
+        c.gridwidth = 3;
+        c.anchor = GridBagConstraints.CENTER;
+        form.add(agents, c);
 
-        commandArea.setEditable(false);
-        commandArea.setLineWrap(true);
-        commandArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        JScrollPane scroll = new JScrollPane(commandArea);
-        scroll.setBorder(BorderFactory.createTitledBorder("PowerShell command"));
+        output.setEditable(false);
+        output.setLineWrap(true);
+        output.setWrapStyleWord(true);
+        output.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        JScrollPane scroll = new JScrollPane(output);
+        scroll.setBorder(BorderFactory.createTitledBorder("Result"));
 
-        copy.addActionListener(e -> copyCommand());
-        run.addActionListener(e -> runCommand());
-        JPanel buttons = new JPanel();
-        buttons.add(copy);
-        buttons.add(run);
+        terminal.addActionListener(e -> openTerminal());
+        JPanel south = new JPanel(new BorderLayout());
+        south.add(terminal, BorderLayout.EAST);
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.setBorder(BorderFactory.createEmptyBorder(0, 12, 12, 12));
         bottom.add(scroll, BorderLayout.CENTER);
-        JPanel south = new JPanel(new BorderLayout());
-        south.add(status, BorderLayout.CENTER);
-        south.add(buttons, BorderLayout.EAST);
         bottom.add(south, BorderLayout.SOUTH);
 
         getContentPane().add(form, BorderLayout.NORTH);
         getContentPane().add(bottom, BorderLayout.CENTER);
 
-        DocumentListener onCase = new Changes(() -> {
+        caseField.getDocument().addDocumentListener(new Changes(() -> {
             if (!exportEdited) {
                 updating = true;
                 exportField.setText(defaultExportDir(caseField.getText().trim()));
                 updating = false;
             }
-            refresh();
-        });
-        caseField.getDocument().addDocumentListener(onCase);
+            output.setText("");
+            validateFields();
+        }));
         exportField.getDocument().addDocumentListener(new Changes(() -> {
             if (!updating) {
                 exportEdited = true;
             }
-            refresh();
+            output.setText("");
+            validateFields();
         }));
 
         if (exportDir != null) {
@@ -147,11 +140,11 @@ public class SetupWindow extends JFrame {
         if (caseDir != null) {
             caseField.setText(caseDir.getAbsolutePath());
         }
-        refresh();
+        validateFields();
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         pack();
-        setMinimumSize(new Dimension(700, getHeight()));
+        setMinimumSize(new Dimension(720, getHeight()));
         setLocationRelativeTo(null);
     }
 
@@ -197,89 +190,81 @@ public class SetupWindow extends JFrame {
         return (name.isEmpty() ? dir : dir.resolve(name)).toString();
     }
 
-    /** The command shown, or null with the problem in the status line. */
-    private String command(boolean writeConfig) {
+    /** The setup of the fields, or null with the problem shown. */
+    private Setup validateFields() {
         String casePath = caseField.getText().trim();
         String exportPath = exportField.getText().trim();
-        if (casePath.isEmpty()) {
-            return fail("Choose the folder of a processed case (the folder that has the 'iped' subfolder).");
-        }
+        String problem = null;
         File caseDir = new File(casePath);
-        if (!IPEDSource.checkIfIsCaseFolder(caseDir)) {
-            return fail("Not a processed IPED case: " + new File(caseDir, "iped" + File.separator + "index")
-                    + " not found.");
+        if (casePath.isEmpty()) {
+            problem = "Choose the folder of a processed case (the folder that has the 'iped' subfolder).";
+        } else if (!IPEDSource.checkIfIsCaseFolder(caseDir)) {
+            problem = "Not a processed IPED case: " + new File(caseDir, "iped" + File.separator + "index")
+                    + " not found.";
+        } else if (exportPath.isEmpty()) {
+            problem = "Choose the export folder.";
         }
-        if (exportPath.isEmpty()) {
-            return fail("Choose the export folder.");
+        agentButtons.forEach(b -> b.setEnabled(false));
+        terminal.setEnabled(problem == null);
+        if (problem != null) {
+            output.setText(problem);
+            return null;
         }
-        allowTools.setEnabled(agent == Agent.CLAUDE_CODE);
-        Setup setup = new Setup(java, jar, caseDir, new File(exportPath));
-        try {
-            // the config file is written only when the command is used
-            String cmd = AgentCommands.command(agent, setup, AgentCommands.configDir(caseDir), allowTools.isSelected(),
-                    writeConfig);
-            status.setText(hint());
-            copy.setEnabled(true);
-            run.setEnabled(true);
-            return cmd;
-        } catch (IOException e) {
-            return fail("Could not write the configuration: " + e.getMessage());
+        agentButtons.forEach(b -> b.setEnabled(true));
+        if (!output.getText().startsWith("Set up ")) {
+            output.setText("Choose the agent. Its configuration and instructions are written in the case folder:\n"
+                    + caseDir.getAbsolutePath() + "\nThen open a terminal there and start the agent."
+                    + "\nKeep this window open: the MCP server stops when it closes.");
         }
+        return new Setup(java, jar, caseDir.getAbsoluteFile(), new File(exportPath).getAbsoluteFile());
     }
 
-    private String hint() {
-        switch (agent) {
-            case CLAUDE_CODE:
-                return "Needs 'claude' in the PATH. The server is set only for this session.";
-            case OPENCODE:
-                return "Needs 'opencode' in the PATH. The server is set only for this session.";
-            default:
-                return "Needs 'agy' in the PATH. Registers the server '" + AgentCommands.SERVER_NAME
-                        + "' in agy (replacing a previous one).";
-        }
-    }
-
-    private String fail(String message) {
-        status.setText(message);
-        copy.setEnabled(false);
-        run.setEnabled(false);
-        return null;
-    }
-
-    private void refresh() {
-        String cmd = command(false);
-        commandArea.setText(cmd == null ? "" : cmd);
-    }
-
-    private String prepare() {
-        String cmd = command(true);
-        if (cmd != null) {
-            new File(exportField.getText().trim()).mkdirs();
-            commandArea.setText(cmd);
-        }
-        return cmd;
-    }
-
-    private void copyCommand() {
-        String cmd = prepare();
-        if (cmd != null) {
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(cmd), null);
-            status.setText("Copied. Paste it in PowerShell (right click or Ctrl+V) and press Enter.");
-        }
-    }
-
-    private void runCommand() {
-        String cmd = prepare();
-        if (cmd == null) {
+    private void setUp(Agent agent) {
+        Setup setup = validateFields();
+        if (setup == null) {
             return;
         }
         try {
-            // start opens a new console window; -EncodedCommand avoids any quoting problem
-            new ProcessBuilder("cmd.exe", "/c", "start", "\"IPED - " + agent.label + "\"", "powershell.exe",
-                    "-NoExit", "-NoProfile", "-EncodedCommand", AgentCommands.encoded(cmd)).start();
-            status.setText("Started in a new PowerShell window.");
+            setup.exportDir().mkdirs();
+            List<String> files = AgentConfig.write(agent, setup, allowTools.isSelected());
+            StringBuilder sb = new StringBuilder();
+            sb.append("Set up ").append(agent.label).append(" in ").append(setup.caseDir()).append(":\n");
+            files.forEach(f -> sb.append("  ").append(f).append('\n'));
+            sb.append("\nOpen a terminal in the case folder (button below) and run: ").append(agent.executable)
+                    .append('\n').append(hint(agent))
+                    .append("\nKeep this window open: the MCP server runs only while it is open.");
+            output.setText(sb.toString());
+            output.setCaretPosition(0);
+        } catch (IOException | RuntimeException e) {
+            output.setText("Could not write the configuration of " + agent.label + ": " + e.getMessage()
+                    + "\n(The case folder must be writable.)");
+        }
+    }
+
+    private static String hint(Agent agent) {
+        switch (agent) {
+            case CLAUDE_CODE:
+                return "Claude Code asks once to trust the folder; the server '" + AgentConfig.SERVER_NAME
+                        + "' is already approved.";
+            case OPENCODE:
+                return "opencode reads opencode.json and AGENTS.md of the folder.";
+            default:
+                return "Antigravity loads .agents/mcp_config.json only after you trust the folder.";
+        }
+    }
+
+    /** A PowerShell window in the case folder. */
+    private void openTerminal() {
+        Setup setup = validateFields();
+        if (setup == null) {
+            return;
+        }
+        try {
+            // start opens a new console window, in the working folder of the process
+            new ProcessBuilder("cmd.exe", "/c", "start", "\"IPED - " + setup.caseDir().getName() + "\"",
+                    "powershell.exe", "-NoExit", "-NoProfile").directory(setup.caseDir()).start();
         } catch (IOException e) {
-            status.setText("Could not start PowerShell: " + e.getMessage());
+            output.setText("Could not start PowerShell: " + e.getMessage());
         }
     }
 
@@ -304,14 +289,30 @@ public class SetupWindow extends JFrame {
         }
     }
 
+    /** Kept reachable: a channel that is collected closes and releases the lock. */
+    private static GuiLock lock;
+
     public static void open(File caseDir, File exportDir) {
+        // held until the process ends: the servers set up here run only while it is held
+        String lockProblem = null;
+        try {
+            lock = GuiLock.acquire(GuiLock.defaultFile());
+        } catch (IOException e) {
+            lockProblem = "Could not lock " + GuiLock.defaultFile() + ": " + e.getMessage()
+                    + "\nThe MCP servers set up here will not start.";
+        }
+        String problem = lockProblem;
         SwingUtilities.invokeLater(() -> {
             try {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
             } catch (Exception e) {
                 // keeps the default look and feel
             }
-            new SetupWindow(caseDir, exportDir).setVisible(true);
+            SetupWindow window = new SetupWindow(caseDir, exportDir);
+            window.setVisible(true);
+            if (problem != null) {
+                JOptionPane.showMessageDialog(window, problem, "IPED MCP", JOptionPane.WARNING_MESSAGE);
+            }
         });
     }
 
