@@ -64,7 +64,7 @@ Upstream files changed by the fork (keep these changes minimal):
 | File | Change |
 |---|---|
 | `pom.xml` | Registers the `iped-web` module |
-| `iped-app/pom.xml` | Depends on `iped-web`, builds `lib/iped-web.jar` from its classes (instead of copying the module jar) and the launcher `bin/IPED-McpServer.exe` |
+| `iped-app/pom.xml` | Depends on `iped-web`, builds `lib/iped-web.jar` from its classes (instead of copying the module jar) and the launcher `bin/IPED-Web.exe` (IPED Web window: web server of the case and MCP setup for AI agents) |
 | `ThirdParty.txt` | Swagger UI and React licenses |
 | `.gitignore` | Ignores `.env` |
 
@@ -77,8 +77,8 @@ Keep these tables up to date when you create modules or change upstream files.
   - Full build: `.\manage.ps1 build`.
   - Rebuild one module: `.\manage.ps1 quick web`.
   - Server (web analyzer, REST API and MCP): `.\manage.ps1 web -Output <processed case>`.
-  - Frontend: `.\manage.ps1 front` (Node.js) to develop it with the server running, and
-    `.\manage.ps1 front build` before `quick web` to put it in the jar.
+  - Frontend: `.\manage.ps1 front` (Node.js) to develop it with the server running. `build` and
+    `quick web` build it first (`npm run build`) and put it in the jar; they fail without Node.js.
   - MCP server for AI agents: `.\manage.ps1 mcp` opens the window that sets up a case folder for
     Claude Code, opencode or Antigravity (see `docs/mcp.md`).
 - On Windows, use `mvnw.cmd`; the `mvnw` script in Git Bash fails its SHA-256 check.

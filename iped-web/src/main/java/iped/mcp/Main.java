@@ -84,7 +84,7 @@ public class Main {
         if (requireGui) {
             Path lock = GuiLock.defaultFile();
             if (!GuiLock.isHeld(lock)) {
-                System.err.println("This IPED MCP server runs only while the setup window (IPED-McpServer) is open:"
+                System.err.println("This IPED MCP server runs only while the IPED Web window (IPED-Web.exe) is open:"
                         + " open it, then restart the agent or reconnect its MCP servers.");
                 System.exit(1);
             }
@@ -108,7 +108,7 @@ public class Main {
 
     /**
      * The setup window, with the case and export folder of the options, if given.
-     * Without a case, the current folder if it is a case: IPED-McpServer.exe runs
+     * Without a case, the current folder if it is a case: IPED-Web.exe runs
      * from the folder of the case it was copied to.
      */
     private static void openGui(String[] args) {

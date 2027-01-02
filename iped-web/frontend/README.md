@@ -29,13 +29,12 @@ The build of `iped-web` includes `dist/`, if it exists, and the server then
 serves the web analyzer at `/`, without Node.js:
 
 ```powershell
-.\manage.ps1 front build
-.\manage.ps1 quick web
+.\manage.ps1 quick web        # runs npm run build first (also done by .\manage.ps1 build)
 .\manage.ps1 web -Output D:\cases\pen
 # open http://127.0.0.1:8080/
 ```
 
-Run the first two again after changing this folder.
+Run `quick web` again after changing this folder.
 
 ## Features
 

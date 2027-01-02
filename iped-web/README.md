@@ -35,7 +35,7 @@ other jars of that folder, so keep it there.
 ```bash
 java -jar lib/iped-web.jar [web] -s <case>     # the server above
 java -jar lib/iped-web.jar mcp -s <case>       # only MCP, over stdin/stdout
-java -jar lib/iped-web.jar mcp --gui           # window that sets up an AI agent for a case
+java -jar lib/iped-web.jar mcp --gui           # IPED Web window (bin/IPED-Web.exe): web server and AI agent setup for a case
 ```
 
 | Option | Meaning |
@@ -60,12 +60,12 @@ The server also has the endpoints of IPED's original web API
 ## Building
 
 ```bash
-./manage.sh front build     # the frontend (Node.js); needed once, and after changing it
-./manage.sh quick web       # the module, and the release
+./manage.sh quick web       # the frontend (Node.js), the module and the release
 ./manage.sh test web        # the tests
 ```
 
-The frontend is optional in the build: without it, `/` redirects to `/docs/`.
+`build` and `quick web` of `manage.ps1`/`manage.sh` build the frontend first. A Maven build
+without it (no `frontend/dist`) serves no analyzer: `/` redirects to `/docs/`.
 `iped-app` packages the jar, so that its classpath is the one of the release.
 
 ## More

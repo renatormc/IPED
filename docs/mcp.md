@@ -34,9 +34,18 @@ Build the snapshot (`.\manage.ps1 build`, or `.\manage.ps1 quick web`).
 
 ### Setup window
 
-Every case processed by this build has an `IPED-McpServer.exe` next to `IPED-SearchApp.exe` (the
+Every case processed by this build has an `IPED-Web.exe` next to `IPED-SearchApp.exe` (the
 release's `bin` folder is copied to the case). Double-click it: the window opens with that case filled in.
 Like the analysis app, it uses the JRE in `%USERPROFILE%\.iped` or the case's `iped\jre`.
+
+The window has two parts:
+
+- **IPED Web (browser)**: **Start and open in browser** opens the case in a web server inside the
+  window's process, on `127.0.0.1` and the first free port from 8080, and opens the web analyzer in the
+  browser. The window shows the addresses of the analyzer, of MCP over HTTP (`/mcp`) and of the API
+  documentation (`/docs/`). **Stop** closes the case; the case and export folder cannot change while the
+  server runs. The server stops when the window closes.
+- **AI agents (MCP)**: the buttons below, which set up an agent CLI in the case folder.
 
 From the development snapshot:
 
@@ -92,7 +101,7 @@ so keep it there.
 | `--case=<dir>` | Same as `-s <dir>` |
 | `--sources=<json>` | File or URL with `[{"id": ..., "path": ...}]`, as in the REST server |
 | `--export-dir=<dir>` | The only folder the export tools write to. Default: `~/IPED-exports` |
-| `--gui` | Opens the setup window instead of the server (`-s` and `--export-dir` fill it in) |
+| `--gui` | Opens the IPED Web window (web server and agent setup) instead of the server (`-s` and `--export-dir` fill it in) |
 | `--require-gui` | Runs only while a setup window is open, and stops when the last one closes (written by the window) |
 
 ## Tools

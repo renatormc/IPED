@@ -7,8 +7,9 @@
 
     Commands:
       env                       Check Java 25 + JavaFX, JAVA_HOME and git
-      build   [-Clean] [-Tests] Full build (generates target\release)
-      quick   <modules...>      Rebuild only the given modules + iped-app (offline, no tests)
+      build   [-Clean] [-Tests] Full build (generates target\release), the web analyzer included
+      quick   <modules...>      Rebuild only the given modules + iped-app (offline, no tests); with
+                                web, the web analyzer is built first
       deps    <modules...>      Rebuild the given modules + all modules depending on them
       test    <module> [-Test <Class[#method]>]
                                 Run the tests of a module (optionally a single class/method)
@@ -167,7 +168,33 @@ function Invoke-Env {
     if (-not $ok) { exit 1 }
 }
 
+# Builds the web analyzer into iped-web\frontend\dist, which the iped-web jar serves at /.
+function Build-Frontend {
+    $web = Join-Path $Root 'iped-web\frontend'
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+        Write-Fail "npm not found: install Node.js (https://nodejs.org); the web analyzer is built with it"
+    }
+    Push-Location $web
+    # npm writes warnings to stderr; in Windows PowerShell 'Stop' would turn them into fatal errors
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if (-not (Test-Path (Join-Path $web 'node_modules'))) {
+            Write-Step "npm install (iped-web\frontend)"
+            & npm install
+            if ($LASTEXITCODE -ne 0) { Write-Fail "npm install failed" }
+        }
+        Write-Step "npm run build (iped-web\frontend)"
+        & npm run build
+        if ($LASTEXITCODE -ne 0) { Write-Fail "build of the web analyzer failed" }
+    } finally {
+        $ErrorActionPreference = $prev
+        Pop-Location
+    }
+}
+
 function Invoke-Build {
+    Build-Frontend
     $a = @()
     if ($Clean) { $a += 'clean' }
     $a += 'install'
@@ -180,6 +207,7 @@ function Invoke-Quick {
     $modules = @(Resolve-Modules $Rest)
     # iped-app assembles target\release, so it is always rebuilt
     if ($modules -notcontains 'iped-app') { $modules += 'iped-app' }
+    if ($modules -contains 'iped-web') { Build-Frontend }
     Invoke-Mvn @('install', '-o', '-DskipTests', '-pl', ($modules -join ','))
 }
 
@@ -265,6 +293,10 @@ function Invoke-WebApi([string]$jar, [string]$page) {
 
 # The web analyzer (iped-web\frontend): a React + Vite client of the 'web' server.
 function Invoke-Front {
+    if ($Rest -contains 'build') {
+        Build-Frontend
+        exit 0
+    }
     $web = Join-Path $Root 'iped-web\frontend'
     if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Write-Fail "npm not found: install Node.js (https://nodejs.org)" }
     Push-Location $web
@@ -277,15 +309,10 @@ function Invoke-Front {
             & npm install
             if ($LASTEXITCODE -ne 0) { Write-Fail "npm install failed" }
         }
-        if ($Rest -contains 'build') {
-            Write-Step "npm run build"
-            & npm run build
-        } else {
-            $env:IPED_API = "http://${ApiHost}:${ApiPort}"
-            Write-Step "npm run dev (API: $env:IPED_API)"
-            Write-Host "Start the API first in another terminal: .\manage.ps1 web -Output <case> -ApiPort $ApiPort" -ForegroundColor Yellow
-            & npm run dev
-        }
+        $env:IPED_API = "http://${ApiHost}:${ApiPort}"
+        Write-Step "npm run dev (API: $env:IPED_API)"
+        Write-Host "Start the API first in another terminal: .\manage.ps1 web -Output <case> -ApiPort $ApiPort" -ForegroundColor Yellow
+        & npm run dev
     } finally {
         $ErrorActionPreference = $prev
         Pop-Location
@@ -314,7 +341,7 @@ function Invoke-Mcp {
     if (-not $Print) {
         # javaw: no console window; the paths are quoted for Start-Process, which joins the arguments
         $guiArgs = @($mcpArgs + '--gui' | ForEach-Object { "`"$_`"" })
-        Write-Step "Opening the MCP setup window"
+        Write-Step "Opening the IPED Web window"
         Start-Process -FilePath (Join-Path $env:JAVA_HOME 'bin\javaw.exe') -ArgumentList $guiArgs
         return
     }

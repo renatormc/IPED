@@ -108,7 +108,7 @@ public final class GuiLock {
                     continue;
                 }
                 if (!held) {
-                    System.err.println("The IPED MCP setup window was closed: the server stops.");
+                    System.err.println("The IPED Web window was closed: the MCP server stops.");
                     System.exit(0);
                 }
             }

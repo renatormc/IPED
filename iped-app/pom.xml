@@ -694,7 +694,7 @@
                         </configuration>
                     </execution>
                     <execution>
-                        <!-- setup window of the MCP server (iped-web), copied with bin to the case folder -->
+                        <!-- IPED Web window (iped-web): web server and MCP setup, copied with bin to the case folder -->
                         <id>launcher-mcp-server</id>
                         <phase>package</phase>
                         <goals>
@@ -702,7 +702,7 @@
                         </goals>
                         <configuration>
                             <headerType>gui</headerType>
-                            <outfile>${release.dir}/bin/IPED-McpServer.exe</outfile>
+                            <outfile>${release.dir}/bin/IPED-Web.exe</outfile>
                             <dontWrapJar>true</dontWrapJar>
                             <jar>iped\lib\iped-web.jar</jar>
                             <chdir>.</chdir>

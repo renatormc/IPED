@@ -6,8 +6,9 @@
 #
 # Commands:
 #   env                       Check Java 25 + JavaFX, JAVA_HOME and git
-#   build   [-Clean] [-Tests] Full build (generates target/release)
-#   quick   <modules...>      Rebuild only the given modules + iped-app (offline, no tests)
+#   build   [-Clean] [-Tests] Full build (generates target/release), the web analyzer included
+#   quick   <modules...>      Rebuild only the given modules + iped-app (offline, no tests); with
+#                             web, the web analyzer is built first
 #   deps    <modules...>      Rebuild the given modules + all modules depending on them
 #   test    <module> [-Test <Class[#method]>]
 #                             Run the tests of a module (optionally a single class/method)
@@ -243,7 +244,22 @@ cmd_env() {
     $ok
 }
 
+# Builds the web analyzer into iped-web/frontend/dist, which the iped-web jar serves at /.
+build_frontend() {
+    command -v npm >/dev/null || fail "npm not found: install Node.js (https://nodejs.org); the web analyzer is built with it"
+    (
+        cd "$ROOT/iped-web/frontend" || exit 1
+        if [[ ! -d node_modules ]]; then
+            step "npm install (iped-web/frontend)"
+            npm install || fail "npm install failed"
+        fi
+        step "npm run build (iped-web/frontend)"
+        npm run build || fail "build of the web analyzer failed"
+    ) || exit 1
+}
+
 cmd_build() {
+    build_frontend
     local a=()
     if $CLEAN; then a+=(clean); fi
     a+=(install)
@@ -256,6 +272,7 @@ cmd_quick() {
     resolve_modules
     # iped-app assembles target/release, so it is always rebuilt
     [[ " ${MODULES[*]} " == *' iped-app '* ]] || MODULES+=(iped-app)
+    if [[ " ${MODULES[*]} " == *' iped-web '* ]]; then build_frontend; fi
     mvn_run install -o -DskipTests -pl "$(join_modules)"
 }
 
@@ -325,15 +342,15 @@ cmd_webapi() { # <jar> <main class> <page>
 
 # The web analyzer (iped-web/frontend): a React + Vite client of the 'web' server.
 cmd_front() {
+    if [[ " ${REST[*]} " == *' build '* ]]; then
+        build_frontend
+        return
+    fi
     command -v npm >/dev/null || fail "npm not found: install Node.js (https://nodejs.org)"
     cd "$ROOT/iped-web/frontend"
     if [[ ! -d node_modules ]]; then
         step "npm install"
         npm install || fail "npm install failed"
-    fi
-    if [[ " ${REST[*]} " == *' build '* ]]; then
-        step "npm run build"
-        exec npm run build
     fi
     export IPED_API="http://$API_HOST:$API_PORT"
     step "npm run dev (API: $IPED_API)"
@@ -362,7 +379,7 @@ cmd_mcp() {
         [[ -n ${DISPLAY:-} ]] || fail "No graphical display (DISPLAY is not set): use -Print"
         # Detached: the window stays open after this script and its terminal end
         log="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/iped-mcp-gui.log"
-        step "Opening the MCP setup window (log: $log)"
+        step "Opening the IPED Web window (log: $log)"
         nohup "$JAVA" "${args[@]}" --gui </dev/null >"$log" 2>&1 &
         return
     fi

@@ -34,7 +34,9 @@ public final class AgentConfig {
     /** Name of the MCP server in the agents: its tools are mcp__iped__... in Claude Code. */
     public static final String SERVER_NAME = "iped";
 
-    static final String BEGIN = "<!-- BEGIN IPED MCP (written by IPED-McpServer; edits inside are replaced) -->";
+    static final String BEGIN = "<!-- BEGIN IPED MCP (written by IPED-Web; edits inside are replaced) -->";
+    /** Start of the blocks written when the launcher was IPED-McpServer.exe: replaced as well. */
+    static final String OLD_BEGIN = "<!-- BEGIN IPED MCP (written by IPED-McpServer; edits inside are replaced) -->";
     static final String END = "<!-- END IPED MCP -->";
 
     private static final String INSTRUCTIONS = "iped/mcp/instructions.md";
@@ -179,6 +181,9 @@ public final class AgentConfig {
             return block;
         }
         int begin = existing.indexOf(BEGIN);
+        if (begin < 0) {
+            begin = existing.indexOf(OLD_BEGIN);
+        }
         int end = existing.indexOf(END, Math.max(begin, 0));
         if (begin >= 0 && end > begin) {
             int after = end + END.length();

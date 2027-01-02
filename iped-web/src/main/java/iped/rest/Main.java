@@ -112,7 +112,7 @@ public class Main {
     }
 
     /** Whether the web analyzer is in the classpath. */
-    static boolean hasWebAnalyzer() {
+    public static boolean hasWebAnalyzer() {
         return Main.class.getClassLoader().getResource(WEB_RESOURCES + "index.html") != null;
     }
 

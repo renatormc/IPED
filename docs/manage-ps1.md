@@ -81,8 +81,10 @@ Snapshot  : D:\src\IPED\target\release\iped-4.4.0-SNAPSHOT
 
 ## build — full build
 
-Runs `mvnw install` for all modules and assembles the runnable snapshot in
-`target\release\iped-<version>`. Tests are skipped by default.
+Builds the web analyzer (`iped-web\frontend`, with `npm install` on the first run and
+`npm run build`; Node.js is required), then runs `mvnw install` for all modules and
+assembles the runnable snapshot in `target\release\iped-<version>`. Tests are skipped
+by default.
 
 ```powershell
 # Full build, no tests (mvnw install -DskipTests)
@@ -104,6 +106,7 @@ and `test` run Maven offline (`-o`), so run `build` at least once before them.
 ## quick — rebuild only some modules
 
 Rebuilds the given modules plus `iped-app`, which assembles the snapshot.
+With `web`, it builds the web analyzer first, as `build` does.
 It runs offline and skips tests. Use it after changing code in one or two modules
 when no other module depends on the change.
 
@@ -355,11 +358,12 @@ proxying a running `web` server. Needs Node.js; the first run does
 .\manage.ps1 web -Output D:\cases\pen -ApiPort 9090
 .\manage.ps1 front -ApiPort 9090
 
-# production build into iped-web\frontend\dist
-.\manage.ps1 front build
-
-# then put it in iped-web: the 'web' server serves it at /, without Node.js
+# put it in iped-web (builds it into iped-web\frontend\dist first):
+# the 'web' server serves it at /, without Node.js
 .\manage.ps1 quick web
+
+# only the production build into iped-web\frontend\dist
+.\manage.ps1 front build
 ```
 
 See [iped-web/frontend/README.md](../iped-web/frontend/README.md).

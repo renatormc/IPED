@@ -99,6 +99,13 @@ public class AgentConfigTest {
         assertEquals(6, server.get("args").size());
     }
 
+    @Test
+    public void replacesBlockOfTheOldLauncher() {
+        String old = "# Notes\n\n" + AgentConfig.OLD_BEGIN + "\nold\n" + AgentConfig.END + "\nafter\n";
+        String block = AgentConfig.BEGIN + "\nnew\n" + AgentConfig.END + "\n";
+        assertEquals("# Notes\n\n" + block + "after\n", AgentConfig.mergeBlock(old, block));
+    }
+
     @Test(expected = java.io.IOException.class)
     public void invalidJsonIsNotOverwritten() throws Exception {
         Path dir = Files.createTempDirectory("iped-mcp-test");
