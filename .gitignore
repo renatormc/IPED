@@ -9,4 +9,4 @@ nbactions.xml
 
 # Editor swap files
 *.kate-swp
-run-docker.sh
+/.env

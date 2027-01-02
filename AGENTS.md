@@ -53,6 +53,8 @@ possible**.
 | `iped-web/` | Web analyzer frontend (React + TypeScript + Vite), client of `iped-rest` |
 | `docs/` | Fork documentation (`manage-ps1.md`, `web-analyzer-plan.md`, `mcp.md`) |
 | `docker/` | Commands to run the IPED jars inside a container (`iped`, `iped-rest`, `iped-mcp`) |
+| `run-docker.sh` | Runs a command in the IPED container with the snapshot of `target/release` (see `docker/README.md`) |
+| `.env.example` | Template of `.env`, the local settings of `run-docker.sh` |
 | `manage.ps1` | Development commands (build, tests, process, analyze, servers) |
 | `manage.sh` | Linux version of `manage.ps1`, with the same commands and options (keep both in sync) |
 | `AGENTS.md` | This file |
@@ -65,7 +67,7 @@ Upstream files changed by the fork (keep these changes minimal):
 | `pom.xml` | Registers the `iped-rest` and `iped-mcp` modules |
 | `iped-app/pom.xml` | Depends on `iped-rest` and `iped-mcp`, builds `lib/iped-rest.jar` and `lib/iped-mcp.jar`, and the launcher `bin/IPED-McpServer.exe` |
 | `ThirdParty.txt` | Swagger UI license |
-| `.gitignore` | Ignores the local script `run-docker.sh` |
+| `.gitignore` | Ignores `.env` |
 
 Keep these tables up to date when you create modules or change upstream files.
 
