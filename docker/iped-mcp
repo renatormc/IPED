@@ -1,0 +1,4 @@
+#!/bin/sh
+# MCP server (stdio), e.g.: iped-mcp --case=/storage/case
+# Runs inside the container, see README.md.
+exec java -jar "${IPED_HOME:-/opt/IPED/iped}/lib/iped-mcp.jar" "$@"

@@ -52,7 +52,9 @@ possible**.
 | `iped-mcp/` | MCP server (stdio) for AI agents (Claude Code, opencode...), reusing the services of `iped-rest` |
 | `iped-web/` | Web analyzer frontend (React + TypeScript + Vite), client of `iped-rest` |
 | `docs/` | Fork documentation (`manage-ps1.md`, `web-analyzer-plan.md`, `mcp.md`) |
+| `docker/` | Commands to run the IPED jars inside a container (`iped`, `iped-rest`, `iped-mcp`) |
 | `manage.ps1` | Development commands (build, tests, process, analyze, servers) |
+| `manage.sh` | Linux version of `manage.ps1`, with the same commands and options (keep both in sync) |
 | `AGENTS.md` | This file |
 | `CLAUDE.md` | Imports this file for Claude Code (`@AGENTS.md`) |
 
@@ -63,13 +65,14 @@ Upstream files changed by the fork (keep these changes minimal):
 | `pom.xml` | Registers the `iped-rest` and `iped-mcp` modules |
 | `iped-app/pom.xml` | Depends on `iped-rest` and `iped-mcp`, builds `lib/iped-rest.jar` and `lib/iped-mcp.jar`, and the launcher `bin/IPED-McpServer.exe` |
 | `ThirdParty.txt` | Swagger UI license |
+| `.gitignore` | Ignores the local script `run-docker.sh` |
 
 Keep these tables up to date when you create modules or change upstream files.
 
 ## Development
 
 - Java 25 (Liberica Full JDK, with JavaFX). See `.\manage.ps1 env`.
-- Build and run: `.\manage.ps1 help` and `docs/manage-ps1.md`.
+- Build and run: `.\manage.ps1 help` and `docs/manage-ps1.md`. On Linux, use `./manage.sh` with the same arguments.
   - Full build: `.\manage.ps1 build`.
   - Rebuild one module: `.\manage.ps1 quick rest`.
   - REST server: `.\manage.ps1 rest -Output <processed case>`.

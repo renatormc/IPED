@@ -1,0 +1,4 @@
+#!/bin/sh
+# REST API server, e.g.: iped-rest --sources=/storage/sources.json --host=0.0.0.0 --port=8080
+# Runs inside the container, see README.md.
+exec java -jar "${IPED_HOME:-/opt/IPED/iped}/lib/iped-rest.jar" "$@"

@@ -10,6 +10,25 @@ PowerShell at the repository root:
 
 Run `.\manage.ps1 help` for the built-in help.
 
+## Linux: manage.sh
+
+`manage.sh` has the same commands and options, so the examples below work on
+Linux with `./manage.sh` and Linux paths:
+
+```bash
+./manage.sh process -Evidence /evidence/pen.E01 -Output /cases/pen -- --nogui
+./manage.sh rest -Output /cases/pen -ApiPort 9090
+```
+
+Differences:
+
+- Options also accept two dashes (`--output`) and any case.
+- If `JAVA_HOME` is not set, it looks for a JDK 25 in the `PATH`, `/usr/lib/jvm`,
+  `/opt`, SDKMAN, asdf, mise and `~/.jdks`, preferring one with JavaFX.
+- The files of `webapi`, `rest` and `mcp` that go to `%TEMP%` on Windows go to
+  `$XDG_RUNTIME_DIR` (or `$TMPDIR`, or `/tmp`).
+- Output can be redirected normally (`./manage.sh build > build.log 2>&1`).
+
 ## Requirements
 
 - **JDK 25 with JavaFX**: the "Full JDK" package of Liberica.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# IPED processing, e.g.: iped -d /storage/pen.E01 -o /storage/case --nogui
+# Runs inside the container, see README.md.
+exec java -jar "${IPED_HOME:-/opt/IPED/iped}/iped.jar" "$@"
