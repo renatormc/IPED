@@ -18,14 +18,15 @@
                                 Open the analysis app of a processed case
       webapi  (-Output <dir> | -Sources <json|url>) [-ApiHost 127.0.0.1] [-ApiPort 8080] [-Jdwp] [-Port 5005]
                                 Serve the web API of processed case(s), using the snapshot in target\release
-      rest    (same options as webapi)
-                                Serve the REST API (module iped-rest) with Swagger UI at /docs
+      web     (same options as webapi) [-ExportDir <dir>]
+                                Serve the web analyzer at /, the REST API with Swagger UI at /docs and MCP
+                                for AI agents at /mcp (module iped-web)
       mcp     [-Output <dir>] [-ExportDir <dir>] [-Print]
                                 Open the window that sets up a case folder for Claude Code, opencode
-                                or Antigravity with the MCP server (iped-mcp); -Print prints the
+                                or Antigravity with the MCP server (iped-web); -Print prints the
                                 setup as text instead
-      web     [-ApiPort 8080]   Start the web analyzer (iped-web, Vite) against a running 'rest' server
-      web build                 Build the web analyzer into iped-web\dist
+      front   [-ApiPort 8080]   Develop the web analyzer (iped-web\frontend, Vite) against a running 'web' server
+      front build               Build the web analyzer into iped-web\frontend\dist
       release                  Open the snapshot folder in Explorer
       clean                     Delete the build outputs (mvnw clean)
       help                      Show this help
@@ -93,6 +94,15 @@ function Initialize-Java {
     $bin = Join-Path $env:JAVA_HOME 'bin'
     if (-not (($env:Path -split ';') -contains $bin)) { $env:Path = "$bin;$env:Path" }
 }
+
+# Java runs in the snapshot folder, so relative paths are made absolute first.
+# Device paths (\\.\PhysicalDrive0) and network paths are kept.
+function Get-AbsolutePath([string]$path) {
+    if ($path.StartsWith('\\')) { return $path }
+    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+}
+
+function Get-WebJar { Join-Path (Get-ReleaseDir) 'lib\iped-web.jar' }
 
 function Get-Java { Join-Path $env:JAVA_HOME 'bin\java.exe' }
 
@@ -192,7 +202,7 @@ function Invoke-Process {
     $rel = Get-ReleaseDir
     $jar = Join-Path $rel 'iped.jar'
     if (-not (Test-Path $jar)) { Write-Fail "Snapshot not found: $jar (run: .\manage.ps1 build)" }
-    $a = @(Get-DebugArgs) + @('-jar', $jar, '-d', $Evidence, '-o', $Output) + $Rest
+    $a = @(Get-DebugArgs) + @('-jar', $jar, '-d', (Get-AbsolutePath $Evidence), '-o', (Get-AbsolutePath $Output)) + $Rest
     Write-Step ("java " + ($a -join ' '))
     Push-Location $rel
     try { & (Get-Java) @a } finally { Pop-Location }
@@ -211,13 +221,17 @@ function Invoke-Analyze {
 }
 
 # Serves processed case(s) with one of the API servers of the snapshot:
-# iped-webapi.jar (original web API) or iped-rest.jar (REST API with Swagger UI).
-function Invoke-WebApi([string]$jarName = 'iped-webapi.jar', [string]$docsUrl = '/swagger.json') {
+# iped-webapi.jar (original web API) or iped-web (web analyzer, REST API with Swagger UI and MCP).
+function Invoke-WebApi([string]$jar, [string]$page) {
     if (-not $Output -and -not $Sources) { Write-Fail "Missing -Output <case dir> or -Sources <json file|url>" }
     if ($Output -and $Sources) { Write-Fail "Use -Output or -Sources, not both" }
+    $extra = @()
+    if ($ExportDir) {
+        if ($jar -ne (Get-WebJar)) { Write-Fail "-ExportDir is an option of web and mcp" }
+        $extra += "--export-dir=$(Get-AbsolutePath $ExportDir)"
+    }
     Initialize-Java
     $rel = Get-ReleaseDir
-    $jar = Join-Path $rel "lib\$jarName"
     if (-not (Test-Path $jar)) { Write-Fail "Snapshot not found: $jar (run: .\manage.ps1 build)" }
 
     if ($Output) {
@@ -233,11 +247,13 @@ function Invoke-WebApi([string]$jarName = 'iped-webapi.jar', [string]$docsUrl = 
         # UTF-8 without BOM: the JSON parser does not accept a BOM
         [System.IO.File]::WriteAllText($Sources, $json, (New-Object System.Text.UTF8Encoding $false))
         Write-Host "Sources   : $Sources (source id: $id)"
+    } elseif (Test-Path -LiteralPath $Sources -PathType Leaf) {
+        $Sources = Get-AbsolutePath $Sources
     }
 
-    $a = @(Get-DebugArgs) + @('-jar', $jar, "--sources=$Sources", "--host=$ApiHost", "--port=$ApiPort") + $Rest
+    $a = @(Get-DebugArgs) + @('-jar', $jar, "--sources=$Sources", "--host=$ApiHost", "--port=$ApiPort") + $extra + $Rest
     Write-Step ("java " + ($a -join ' '))
-    Write-Host "Docs      : http://${ApiHost}:${ApiPort}$docsUrl" -ForegroundColor Green
+    Write-Host "Open      : http://${ApiHost}:${ApiPort}$page" -ForegroundColor Green
     Write-Host "Press Ctrl+C to stop the server."
     Push-Location $rel
     # The server logs to stderr; in Windows PowerShell 'Stop' would turn those lines into fatal errors
@@ -247,9 +263,9 @@ function Invoke-WebApi([string]$jarName = 'iped-webapi.jar', [string]$docsUrl = 
     exit $LASTEXITCODE
 }
 
-# The web analyzer (iped-web): a React + Vite client of the 'rest' server.
-function Invoke-Web {
-    $web = Join-Path $Root 'iped-web'
+# The web analyzer (iped-web\frontend): a React + Vite client of the 'web' server.
+function Invoke-Front {
+    $web = Join-Path $Root 'iped-web\frontend'
     if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Write-Fail "npm not found: install Node.js (https://nodejs.org)" }
     Push-Location $web
     # npm writes warnings to stderr; in Windows PowerShell 'Stop' would turn them into fatal errors
@@ -267,7 +283,7 @@ function Invoke-Web {
         } else {
             $env:IPED_API = "http://${ApiHost}:${ApiPort}"
             Write-Step "npm run dev (API: $env:IPED_API)"
-            Write-Host "Start the API first in another terminal: .\manage.ps1 rest -Output <case> -ApiPort $ApiPort" -ForegroundColor Yellow
+            Write-Host "Start the API first in another terminal: .\manage.ps1 web -Output <case> -ApiPort $ApiPort" -ForegroundColor Yellow
             & npm run dev
         }
     } finally {
@@ -277,15 +293,15 @@ function Invoke-Web {
     exit $LASTEXITCODE
 }
 
-# The MCP server (iped-mcp) is started by the AI agent's client, over stdio. This opens
-# its setup window (iped-mcp.jar --gui), which writes the agent's configuration in the folder of
+# The MCP server (iped-web) is started by the AI agent's client, over stdio. This opens
+# its setup window (iped-web mcp --gui), which writes the agent's configuration in the folder of
 # a case, or with -Print prints the command line and the client configuration.
 function Invoke-Mcp {
     Initialize-Java
-    $jar = Join-Path (Get-ReleaseDir) 'lib\iped-mcp.jar'
+    $jar = Get-WebJar
     if (-not (Test-Path $jar)) { Write-Fail "Snapshot not found: $jar (run: .\manage.ps1 build)" }
     $java = Get-Java
-    $mcpArgs = @('-jar', $jar)
+    $mcpArgs = @('-jar', $jar, 'mcp')
     if ($Output) {
         $case = (Resolve-Path $Output -ErrorAction SilentlyContinue).Path
         if (-not $case -or -not (Test-Path (Join-Path $case 'iped\index'))) {
@@ -293,7 +309,7 @@ function Invoke-Mcp {
         }
         $mcpArgs += "--case=$case"
     }
-    if ($ExportDir) { $mcpArgs += "--export-dir=$([System.IO.Path]::GetFullPath($ExportDir))" }
+    if ($ExportDir) { $mcpArgs += "--export-dir=$(Get-AbsolutePath $ExportDir)" }
 
     if (-not $Print) {
         # javaw: no console window; the paths are quoted for Start-Process, which joins the arguments
@@ -336,10 +352,10 @@ switch ($Command.ToLower()) {
     'test'    { Invoke-Test }
     'process' { Invoke-Process }
     'analyze' { Invoke-Analyze }
-    'webapi'  { Invoke-WebApi 'iped-webapi.jar' '/swagger.json' }
-    'rest'    { Invoke-WebApi 'iped-rest.jar' '/docs/' }
+    'webapi'  { Invoke-WebApi (Join-Path (Get-ReleaseDir) 'lib\iped-webapi.jar') '/swagger.json' }
+    'web'     { Invoke-WebApi (Get-WebJar) '/' }
     'mcp'     { Invoke-Mcp }
-    'web'     { Invoke-Web }
+    'front'   { Invoke-Front }
     'release' { Invoke-Release }
     'clean'   { Invoke-Mvn @('clean') }
     'help'    { Get-Help $PSCommandPath -Detailed }

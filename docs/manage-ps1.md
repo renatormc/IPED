@@ -17,7 +17,7 @@ Linux with `./manage.sh` and Linux paths:
 
 ```bash
 ./manage.sh process -Evidence /evidence/pen.E01 -Output /cases/pen -- --nogui
-./manage.sh rest -Output /cases/pen -ApiPort 9090
+./manage.sh web -Output /cases/pen -ApiPort 9090
 ```
 
 Differences:
@@ -25,7 +25,7 @@ Differences:
 - Options also accept two dashes (`--output`) and any case.
 - If `JAVA_HOME` is not set, it looks for a JDK 25 in the `PATH`, `/usr/lib/jvm`,
   `/opt`, SDKMAN, asdf, mise and `~/.jdks`, preferring one with JavaFX.
-- The files of `webapi`, `rest` and `mcp` that go to `%TEMP%` on Windows go to
+- The files of `webapi`, `web` and `mcp` that go to `%TEMP%` on Windows go to
   `$XDG_RUNTIME_DIR` (or `$TMPDIR`, or `/tmp`).
 - Output can be redirected normally (`./manage.sh build > build.log 2>&1`).
 
@@ -275,43 +275,49 @@ At startup the console may show `JEP not found, all python modules were
 disabled` with an `UnsatisfiedLinkError` stack trace. The API still works, but
 the Python modules are disabled.
 
-## rest — serve the REST API with Swagger UI
+## web — serve the web analyzer, the REST API and MCP
 
-Starts the new REST API server (module `iped-rest`, launcher
-`lib\iped-rest.jar`). It takes the same options as `webapi` and serves the same
+Starts the new REST API server (module `iped-web`,
+`lib\iped-web.jar`). It takes the same options as `webapi` and serves the same
 endpoints, plus:
 
 - **Swagger UI** at `/docs/`, an interactive page to browse and call the
-  endpoints. `/` redirects there. It is bundled (webjar), so it works offline.
+  endpoints. It is bundled (webjar), so it works offline.
+- **Web analyzer** at `/`, if it was built before the module (see
+  [front](#front--develop-the-web-analyzer)); otherwise `/` redirects to `/docs/`.
 - The spec at `/swagger.json`, as in `webapi`.
+- **MCP** for AI agents at `/mcp` (same module): see [mcp.md](mcp.md).
 - New endpoints under `/api` (package `iped.rest`): see
   [web-analyzer-plan.md](web-analyzer-plan.md).
 
 `webapi` and its module (`iped.engine.webapi`) stay unchanged.
 
 ```powershell
-# Serve one case; open http://127.0.0.1:8080/docs/ in the browser
-.\manage.ps1 rest -Output D:\cases\pen
+# Serve one case; open http://127.0.0.1:8080/ in the browser
+.\manage.ps1 web -Output D:\cases\pen
+
+# Folder of the files exported by AI agents (default: ~/IPED-exports)
+.\manage.ps1 web -Output D:\cases\pen -ExportDir D:\exports
 
 # Several cases, another port
-.\manage.ps1 rest -Sources D:\cases\sources.json -ApiPort 9090
+.\manage.ps1 web -Sources D:\cases\sources.json -ApiPort 9090
 
 # Debug from Eclipse
-.\manage.ps1 rest -Output D:\cases\pen -Jdwp
+.\manage.ps1 web -Output D:\cases\pen -Jdwp
 ```
 
 The server is ready when the console shows `IPED REST API started`.
-You can run `webapi` and `rest` at the same time on different ports.
+You can run `webapi` and `web` at the same time on different ports.
 
-After changing only the `iped-rest` code, a quick rebuild is enough:
+After changing only the `iped-web` code, a quick rebuild is enough:
 
 ```powershell
-.\manage.ps1 quick rest
+.\manage.ps1 quick web
 ```
 
 ## mcp — set up the MCP server for AI agents
 
-The MCP server (module `iped-mcp`, launcher `lib\iped-mcp.jar`) is started by
+The MCP server (module `iped-web`, `lib\iped-web.jar mcp`) is started by
 the agent's client, so this command does not start it. It opens a window with
 one button per agent (Claude Code, opencode, Antigravity): it writes that
 agent's MCP configuration and instructions in the case folder, so the agent
@@ -329,31 +335,34 @@ See [mcp.md](mcp.md).
 .\manage.ps1 mcp -Print -Output D:\cases\pen
 ```
 
-After changing only the `iped-mcp` code: `.\manage.ps1 quick mcp`. Tests:
-`.\manage.ps1 test mcp`.
+After changing only the `iped-web` code: `.\manage.ps1 quick web`. Tests:
+`.\manage.ps1 test web`.
 
-## web — run the web analyzer
+## front — develop the web analyzer
 
-Starts the web analyzer (`iped-web`, React + Vite) at http://localhost:5173,
-proxying a running `rest` server. Needs Node.js; the first run does
+Starts the web analyzer (`iped-web\frontend`, React + Vite) at http://localhost:5173,
+proxying a running `web` server. Needs Node.js; the first run does
 `npm install`.
 
 ```powershell
 # terminal 1: the API
-.\manage.ps1 rest -Output D:\cases\pen
+.\manage.ps1 web -Output D:\cases\pen
 
 # terminal 2: the web analyzer
-.\manage.ps1 web
+.\manage.ps1 front
 
 # API on another port
-.\manage.ps1 rest -Output D:\cases\pen -ApiPort 9090
-.\manage.ps1 web -ApiPort 9090
+.\manage.ps1 web -Output D:\cases\pen -ApiPort 9090
+.\manage.ps1 front -ApiPort 9090
 
-# production build into iped-web\dist
-.\manage.ps1 web build
+# production build into iped-web\frontend\dist
+.\manage.ps1 front build
+
+# then put it in iped-web: the 'web' server serves it at /, without Node.js
+.\manage.ps1 quick web
 ```
 
-See [iped-web/README.md](../iped-web/README.md).
+See [iped-web/frontend/README.md](../iped-web/frontend/README.md).
 
 ## release — open the snapshot folder
 

@@ -17,14 +17,15 @@
 #                             Open the analysis app of a processed case
 #   webapi  (-Output <dir> | -Sources <json|url>) [-ApiHost 127.0.0.1] [-ApiPort 8080] [-Jdwp] [-Port 5005]
 #                             Serve the web API of processed case(s), using the snapshot in target/release
-#   rest    (same options as webapi)
-#                             Serve the REST API (module iped-rest) with Swagger UI at /docs
+#   web     (same options as webapi) [-ExportDir <dir>]
+#                             Serve the web analyzer at /, the REST API with Swagger UI at /docs and MCP
+#                             for AI agents at /mcp (module iped-web)
 #   mcp     [-Output <dir>] [-ExportDir <dir>] [-Print]
 #                             Open the window that sets up a case folder for Claude Code, opencode
-#                             or Antigravity with the MCP server (iped-mcp); -Print prints the
+#                             or Antigravity with the MCP server (iped-web); -Print prints the
 #                             setup as text instead
-#   web     [-ApiPort 8080]   Start the web analyzer (iped-web, Vite) against a running 'rest' server
-#   web build                 Build the web analyzer into iped-web/dist
+#   front   [-ApiPort 8080]   Develop the web analyzer (iped-web/frontend, Vite) against a running 'web' server
+#   front build               Build the web analyzer into iped-web/frontend/dist
 #   release                   Open the snapshot folder in the file manager
 #   clean                     Delete the build outputs (mvnw clean)
 #   help                      Show this help
@@ -48,6 +49,7 @@ TEST='' EVIDENCE='' OUTPUT='' SOURCES='' EXPORT_DIR=''
 PORT=5005 API_HOST=127.0.0.1 API_PORT=8080
 REST=()     # positional arguments and everything after --
 MODULES=()  # set by resolve_modules
+LAUNCH=()   # set by set_launch
 
 color() { # <code> <message>
     if [[ -t 1 ]]; then printf '\033[%sm%s\033[0m\n' "$1" "$2"; else printf '%s\n' "$2"; fi
@@ -176,6 +178,17 @@ java_exec() { # <dir> <args...>
 # Java runs in the snapshot folder, so relative paths are made absolute first
 abs_path() { realpath -ms -- "$1"; }
 
+web_jar() { printf '%s\n' "$(release_dir)/lib/iped-web.jar"; }
+
+# Sets LAUNCH to the java arguments that run a server jar of the snapshot. The Sleuthkit jar
+# of the system goes first in the classpath, if there is one: the one of IPED has no Linux library.
+set_launch() { # <jar> <main class>
+    local tsk
+    tsk="$(sed -n 's/^tskJarPath *= *//p' "$(release_dir)/LocalConfig.txt" 2>/dev/null | tr -d '\r' | head -n 1)" || tsk=''
+    if [[ ! -f $tsk ]]; then tsk="$(compgen -G '/usr/share/java/sleuthkit-[0-9]*.jar' | head -n 1)" || tsk=''; fi
+    if [[ -n $tsk ]]; then LAUNCH=(-cp "$tsk:$1" "$2"); else LAUNCH=(-jar "$1"); fi
+}
+
 require_jar() { [[ -f $1 ]] || fail "Snapshot not found: $1 (run: ./manage.sh build)"; }
 
 require_case() { [[ -d $1/iped/index ]] || fail "Not a processed case: $1/iped/index not found"; }
@@ -278,14 +291,18 @@ cmd_analyze() {
 }
 
 # Serves processed case(s) with one of the API servers of the snapshot:
-# iped-webapi.jar (original web API) or iped-rest.jar (REST API with Swagger UI).
-cmd_webapi() { # <jar name> <docs url>
+# iped-webapi.jar (original web API) or iped-web (web analyzer, REST API with Swagger UI and MCP).
+cmd_webapi() { # <jar> <main class> <page>
     [[ -n $OUTPUT || -n $SOURCES ]] || fail "Missing -Output <case dir> or -Sources <json file|url>"
     [[ -z $OUTPUT || -z $SOURCES ]] || fail "Use -Output or -Sources, not both"
+    if [[ -n $EXPORT_DIR ]]; then
+        [[ $2 == iped.web.Main ]] || fail "-ExportDir is an option of web and mcp"
+        REST=("--export-dir=$(abs_path "$EXPORT_DIR")" "${REST[@]}")
+    fi
     init_java
     local rel jar case_dir id
     rel="$(release_dir)"
-    jar="$rel/lib/$1"
+    jar="$1"
     require_jar "$jar"
 
     if [[ -n $OUTPUT ]]; then
@@ -300,15 +317,16 @@ cmd_webapi() { # <jar name> <docs url>
         SOURCES="$(abs_path "$SOURCES")"
     fi
 
-    color 32 "Docs      : http://$API_HOST:$API_PORT$2"
+    color 32 "Open      : http://$API_HOST:$API_PORT$3"
     echo "Press Ctrl+C to stop the server."
-    java_exec "$rel" -jar "$jar" "--sources=$SOURCES" "--host=$API_HOST" "--port=$API_PORT" "${REST[@]}"
+    set_launch "$jar" "$2"
+    java_exec "$rel" "${LAUNCH[@]}" "--sources=$SOURCES" "--host=$API_HOST" "--port=$API_PORT" "${REST[@]}"
 }
 
-# The web analyzer (iped-web): a React + Vite client of the 'rest' server.
-cmd_web() {
+# The web analyzer (iped-web/frontend): a React + Vite client of the 'web' server.
+cmd_front() {
     command -v npm >/dev/null || fail "npm not found: install Node.js (https://nodejs.org)"
-    cd "$ROOT/iped-web"
+    cd "$ROOT/iped-web/frontend"
     if [[ ! -d node_modules ]]; then
         step "npm install"
         npm install || fail "npm install failed"
@@ -319,19 +337,20 @@ cmd_web() {
     fi
     export IPED_API="http://$API_HOST:$API_PORT"
     step "npm run dev (API: $IPED_API)"
-    color 33 "Start the API first in another terminal: ./manage.sh rest -Output <case> -ApiPort $API_PORT"
+    color 33 "Start the API first in another terminal: ./manage.sh web -Output <case> -ApiPort $API_PORT"
     exec npm run dev
 }
 
-# The MCP server (iped-mcp) is started by the AI agent's client, over stdio. This opens
-# its setup window (iped-mcp.jar --gui), which writes the agent's configuration in the folder of
+# The MCP server (iped-web) is started by the AI agent's client, over stdio. This opens
+# its setup window (iped-web mcp --gui), which writes the agent's configuration in the folder of
 # a case, or with -Print prints the command line and the client configuration.
 cmd_mcp() {
     init_java
     local jar case_dir log quoted args
-    jar="$(release_dir)/lib/iped-mcp.jar"
+    jar="$(web_jar)"
     require_jar "$jar"
-    args=(-jar "$jar")
+    set_launch "$jar" iped.web.Main
+    args=("${LAUNCH[@]}" mcp)
     if [[ -n $OUTPUT ]]; then
         case_dir="$(abs_path "$OUTPUT")"
         require_case "$case_dir"
@@ -410,10 +429,10 @@ case "$COMMAND" in
     test)    cmd_test ;;
     process) cmd_process ;;
     analyze) cmd_analyze ;;
-    webapi)  cmd_webapi iped-webapi.jar /swagger.json ;;
-    rest)    cmd_webapi iped-rest.jar /docs/ ;;
+    webapi)  cmd_webapi "$(release_dir)/lib/iped-webapi.jar" iped.engine.webapi.Main /swagger.json ;;
+    web)     cmd_webapi "$(web_jar)" iped.web.Main / ;;
     mcp)     cmd_mcp ;;
-    web)     cmd_web ;;
+    front)   cmd_front ;;
     release) cmd_release ;;
     clean)   mvn_run clean ;;
     *)       color 31 "Unknown command: $COMMAND"; show_help; exit 1 ;;

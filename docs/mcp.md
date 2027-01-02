@@ -1,16 +1,36 @@
-# MCP server (iped-mcp)
+# MCP server
 
-`iped-mcp` is an [MCP](https://modelcontextprotocol.io) server for processed IPED cases. AI agents such as
+The module `iped-web` has an [MCP](https://modelcontextprotocol.io) server for processed IPED cases. AI agents such as
 Claude Code, opencode, Claude Desktop, Cursor and VS Code use its tools to analyze a case from the user's
 prompts: search, read, look at images, bookmark and export.
 
-The agent's client starts the server itself and talks to it over stdio (JSON-RPC on stdin/stdout). The
-server opens the case in-process with the services of `iped-rest` (`CaseIndex`, `FieldCatalog` and the
-resources). No REST server needs to be running.
+There are two ways to run it, with the same tools:
 
-## Setup
+- **In the REST server** (`/mcp`): one server for the web analyzer, the REST API and the agents, on the same
+  open case. See [With the REST server](#with-the-rest-server-http).
+- **On its own** (stdio): the agent's client starts the server itself and talks to it on stdin/stdout. The
+  server opens the case in-process with the services of the REST API (`CaseIndex`, `FieldCatalog` and the
+  resources). No REST server needs to be running.
 
-Build the snapshot (`.\manage.ps1 build`, or `.\manage.ps1 quick mcp`).
+## With the REST server (HTTP)
+
+The `web` server serves MCP at `/mcp` (Streamable HTTP transport), on the cases it has open:
+
+```bash
+java -jar lib/iped-web.jar -s /cases/pen [--export-dir=/cases/exports]     # or: docker/run-docker.sh web -s ...
+claude mcp add --transport http iped http://127.0.0.1:8080/mcp
+```
+
+opencode (`opencode.json`): `{"mcp": {"iped": {"type": "remote", "url": "http://127.0.0.1:8080/mcp"}}}`.
+
+- Start the server before the agent. It has no `open_case` tool: the cases are the ones of the server.
+- Bookmarks and check boxes are shared with the web analyzer. Reload its page to see the agent's changes.
+- There is no authentication: keep the server on `127.0.0.1`. Requests from web pages of other sites are
+  refused (`Origin` header).
+
+## Setup (stdio)
+
+Build the snapshot (`.\manage.ps1 build`, or `.\manage.ps1 quick web`).
 
 ### Setup window
 
@@ -23,7 +43,7 @@ From the development snapshot:
 ```powershell
 .\manage.ps1 mcp                          # or: .\manage.ps1 mcp -Output D:\cases\pen
 # without manage.ps1:
-javaw -jar <release>\lib\iped-mcp.jar --gui [--case=<dir>] [--export-dir=<dir>]
+javaw -jar <release>\lib\iped-web.jar mcp --gui [--case=<dir>] [--export-dir=<dir>]
 ```
 
 Choose the processed case and the export folder (default `~/IPED-exports/<case name>`), then click the
@@ -60,7 +80,7 @@ it shows. Cases set up before this option existed need the button clicked again.
 
 ```powershell
 # Claude Code, registered for good
-claude mcp add iped -- C:\java\jdk-25\bin\java.exe -jar <release>\lib\iped-mcp.jar --case=D:\cases\pen
+claude mcp add iped -- C:\java\jdk-25\bin\java.exe -jar <release>\lib\iped-web.jar mcp --case=D:\cases\pen
 ```
 
 The jar runs with any Java 25. It uses the other jars of its `lib` folder (the classpath in its manifest),
@@ -68,10 +88,11 @@ so keep it there.
 
 | Option | Meaning |
 |---|---|
-| `--case=<dir>` | Processed case to open; repeat it for several cases. The source id is the folder name. |
+| `-s <dir>` | Processed case to open; repeat it for several cases. The source id is the folder name (`name_2`, `name_3`... if it repeats). |
+| `--case=<dir>` | Same as `-s <dir>` |
 | `--sources=<json>` | File or URL with `[{"id": ..., "path": ...}]`, as in the REST server |
 | `--export-dir=<dir>` | The only folder the export tools write to. Default: `~/IPED-exports` |
-| `--gui` | Opens the setup window instead of the server (`--case` and `--export-dir` fill it in) |
+| `--gui` | Opens the setup window instead of the server (`-s` and `--export-dir` fill it in) |
 | `--require-gui` | Runs only while a setup window is open, and stops when the last one closes (written by the window) |
 
 ## Tools
@@ -96,7 +117,7 @@ so keep it there.
 | `export_table` | Items of a filter to a CSV file with the chosen columns |
 
 Items are referenced as `"<sourceID>/<id>"`, e.g. `"pen/949"`. When the client connects, the server sends
-instructions (`iped-mcp/src/main/resources/iped/mcp/instructions.md`): a workflow, the query syntax and tips.
+instructions (`iped-web/src/main/resources/iped/mcp/instructions.md`): a workflow, the query syntax and tips.
 Most clients pass them to the model.
 
 ## Notes
@@ -113,12 +134,13 @@ Most clients pass them to the model.
   this means sending case content to that provider. Use a local model, or don't use the server, when the
   case must not leave the machine.
 
-## Code layout (`iped-mcp/src/main/java/iped/mcp`)
+## Code layout (`iped-web/src/main/java/iped/mcp`)
 
 | Class | Contents |
 |---|---|
 | `Main` | Options, stdout redirection, log configuration, tool list |
-| `McpServer` | JSON-RPC 2.0 over stdio: `initialize`, `ping`, `tools/list`, `tools/call` |
+| `McpHttp` | The `/mcp` endpoint, registered by `iped.rest.Main` |
+| `McpServer` | JSON-RPC 2.0 messages, and stdio: `initialize`, `ping`, `tools/list`, `tools/call` |
 | `CaseLoader` | Opens the cases in the background with `Sources.init` |
 | `Tool`, `ToolResult`, `ToolException`, `Schema`, `Args` | Tool definition, result blocks, errors, JSON Schema, arguments |
 | `GuiLock` | The window's lock on `~/.iped-mcp/gui.lock`, checked by servers with `--require-gui` |
@@ -126,4 +148,4 @@ Most clients pass them to the model.
 | `tools.*Tools` | The tools, grouped: case, search, content, bookmarks, export |
 
 The protocol is implemented with Jackson, which the build already has (no MCP SDK dependency). Tests:
-`.\manage.ps1 test mcp`.
+`.\manage.ps1 test web`.

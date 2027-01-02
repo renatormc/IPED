@@ -1,65 +1,75 @@
 # iped-web
 
-Web analyzer for processed IPED cases: a React + TypeScript + Vite client of the
-`iped-rest` server. It is the web version of the analysis app (Swing). Plan and
-API: [docs/web-analyzer-plan.md](../docs/web-analyzer-plan.md).
+Server to analyze cases already processed by IPED, in the browser or with an AI
+agent. It is a module of this fork; it does not process evidence.
+
+One server, on one port, offers:
+
+| Address | What it is |
+|---|---|
+| `/` | **Web analyzer**: search, filters, table, gallery and viewer, like the IPED analysis app |
+| `/api/...` | **REST API** used by the web analyzer |
+| `/docs/` | Swagger UI, to browse and try the API |
+| `/mcp` | **MCP server**, for AI agents (Claude Code, opencode...) to search, read, bookmark and export |
+
+They work on the same open cases: a bookmark made by an agent shows up in the web
+analyzer after reloading the page, and is saved in the case.
 
 ## Running
 
-Two terminals, from the repository root:
+```bash
+# with Docker (see ../docker/README.md)
+docker/run-docker.sh web -s /path/to/storage/case
 
-```powershell
-# 1. the API over a processed case (build it first: .\manage.ps1 build)
-.\manage.ps1 rest -Output D:\cases\pen
-
-# 2. the web analyzer, proxying the API
-.\manage.ps1 web
-# open http://localhost:5173
+# with Java 25, from the release (on Linux, it also needs Sleuthkit installed)
+./manage.sh web -Output /path/to/case        # .\manage.ps1 on Windows
 ```
 
-`.\manage.ps1 web` runs `npm install` on the first run and then `npm run dev`.
-With the API on another port: `.\manage.ps1 rest -Output ... -ApiPort 9090` and
-`.\manage.ps1 web -ApiPort 9090` (or set `IPED_API`, e.g.
-`IPED_API=http://127.0.0.1:9090 npm run dev`).
+Open http://127.0.0.1:8080/. There is no login: keep the server on `127.0.0.1`.
 
-Production build: `.\manage.ps1 web build` (or `npm run build`) writes `dist/`;
-`npm run preview` serves it with the same proxy.
+## The jar
 
-## Features
+The build creates one runnable jar, `lib/iped-web.jar` in the release. It uses the
+other jars of that folder, so keep it there.
 
-| Area | What it does |
+```bash
+java -jar lib/iped-web.jar [web] -s <case>     # the server above
+java -jar lib/iped-web.jar mcp -s <case>       # only MCP, over stdin/stdout
+java -jar lib/iped-web.jar mcp --gui           # window that sets up an AI agent for a case
+```
+
+| Option | Meaning |
 |---|---|
-| Search bar | Query in the analysis app syntax, case selector (several cases), date range, checked only, clear |
-| Filter chips | Active criteria, each removable |
-| Categories | Category tree with counts that follow the current search; click to filter, Ctrl+click for several |
-| Evidence | Evidence tree, children loaded on expansion; click lists the item's children, double click expands |
-| Bookmarks | Click to filter by a bookmark, Ctrl+click for several |
-| Result table | Chosen columns (Columns), sort by clicking headers, Shift+click for more sort keys, check boxes, paging, arrow keys and Space |
-| Gallery | Thumbnails of the page; images without a stored thumbnail are loaded scaled |
-| Toolbar | Totals (items, size, checked), check page / all, uncheck all, bookmark the checked items (or the selected one) |
-| Viewer | Breadcrumb (click an ancestor to list it), download and open; tabs Preview (images, video, audio, PDF, sandboxed HTML, else text), Text (search hits highlighted), Hex (4 KB pages, offset), Metadata |
-
-Bookmark and check box changes are saved in the case, as in the analysis app.
+| `-s <dir>` | Output folder of a processed case; repeat it for several. The id is the folder name |
+| `--sources=<json>` | Instead of `-s`: file or URL with `[{"id": ..., "path": ...}]` |
+| `--host=`, `--port=` | Where the web server listens. Default: `127.0.0.1` and `8080` |
+| `--export-dir=<dir>` | Folder of the files exported by AI agents. Default: `~/IPED-exports` |
 
 ## Code
 
 | Path | Contents |
 |---|---|
-| `src/api/` | API types (`types.ts`, mirror of the `iped-rest` models) and client (`client.ts`) |
-| `src/state.ts` | Filter state and its conversion to the API filter |
-| `src/App.tsx` | Layout and state: filter, sort, columns, page, selection, actions |
-| `src/components/` | Search bar, trees, table, gallery, viewer, column chooser, splitters |
-| `src/utils/` | Formatting, highlight terms, `useAsync` (cancelled requests), stored state |
-| `vite.config.ts` | Dev and preview proxy to `iped-rest` (`IPED_API`) |
+| `src/main/java/iped/web` | `Main` of the jar: chooses the mode |
+| `src/main/java/iped/rest` | Web server and REST API: `api` (endpoints), `model` (JSON classes), `service` (search, fields) |
+| `src/main/java/iped/mcp` | MCP server: protocol, `tools` (what agents can do), `gui` (setup window) |
+| `frontend/` | Web analyzer, in React + TypeScript + Vite ([README](frontend/README.md)) |
 
-No UI library: plain React state and `fetch`. UI preferences (columns, sort,
-view, pane sizes) are kept in `localStorage`.
+The server also has the endpoints of IPED's original web API
+(`iped.engine.webapi`), reused without changing them.
 
-## Known limitations
+## Building
 
-- PDF preview uses the browser's PDF viewer: if the browser is set to download
-  PDFs, use **Open** or **Download**.
-- Office documents, e-mails and chats are shown as extracted text (conversion
-  and rendering are Phase 2 of the plan).
-- Dates are shown as stored in the index, in UTC.
-- Single user (local server), as decided in the plan.
+```bash
+./manage.sh front build     # the frontend (Node.js); needed once, and after changing it
+./manage.sh quick web       # the module, and the release
+./manage.sh test web        # the tests
+```
+
+The frontend is optional in the build: without it, `/` redirects to `/docs/`.
+`iped-app` packages the jar, so that its classpath is the one of the release.
+
+## More
+
+- [docs/mcp.md](../docs/mcp.md): MCP setup and tools
+- [docs/web-analyzer-plan.md](../docs/web-analyzer-plan.md): decisions, endpoints and next phases
+- [docs/manage-ps1.md](../docs/manage-ps1.md): development commands

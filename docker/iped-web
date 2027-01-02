@@ -1,0 +1,6 @@
+#!/bin/sh
+# Web server (analyzer, REST API and MCP), e.g.: iped-web --sources=/storage/sources.json --host=0.0.0.0 --port=8080
+# Runs inside the container, see README.md.
+# The Sleuthkit jar of the system goes first: the one of IPED has no Linux library.
+tsk="$(ls /usr/share/java/sleuthkit-[0-9]*.jar 2>/dev/null | head -n 1)"
+exec java -cp "${tsk:+$tsk:}${IPED_HOME:-/opt/IPED/iped}/lib/iped-web.jar" iped.web.Main web "$@"

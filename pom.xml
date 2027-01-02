@@ -16,8 +16,7 @@
         <module>iped-geo</module>
         <module>iped-engine</module>
         <module>iped-bfac</module>
-        <module>iped-rest</module>
-        <module>iped-mcp</module>
+        <module>iped-web</module>
         <module>iped-app</module>
     </modules>
 

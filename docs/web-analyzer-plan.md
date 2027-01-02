@@ -8,10 +8,10 @@ Goal: a web version of the analysis app (today a Swing desktop app,
 | Topic | Decision | Why |
 |---|---|---|
 | Users | Local: one examiner, one server, their own case | No login, sessions or concurrent writes for now |
-| Backend | Module `iped-rest`, JAX-RS (Jersey) + Grizzly, already used by IPED | No second HTTP stack; Spring Boot needs `jakarta.*` while IPED uses `javax.ws.rs` |
+| Backend | Module `iped-web`, JAX-RS (Jersey) + Grizzly, already used by IPED | No second HTTP stack; Spring Boot needs `jakarta.*` while IPED uses `javax.ws.rs` |
 | API docs | swagger-core (Swagger 2.0) + Swagger UI at `/docs/` | Already a dependency; the spec can generate the TypeScript client |
-| Frontend | React + TypeScript + Vite, folder `iped-web/` (see its README) | Consumes `/swagger.json`; later served by `iped-rest` at `/` |
-| Original web API | `iped.engine.webapi` and `iped-webapi.jar` stay unchanged | `iped-rest` registers its resources as they are; new endpoints go under `/api` |
+| Frontend | React + TypeScript + Vite, folder `iped-web/frontend/` (see its README) | Consumes `/swagger.json`; served by the REST server at `/`, if built before the module |
+| Original web API | `iped.engine.webapi` and `iped-webapi.jar` stay unchanged | `iped-web` registers its resources as they are; new endpoints go under `/api` |
 
 If the server becomes multi-user, revisit: login, per-session state (checked
 items and selection are global today) and concurrent bookmark writes.
@@ -19,12 +19,12 @@ items and selection are global today) and concurrent bookmark writes.
 ## Running
 
 ```powershell
-.\manage.ps1 build                 # or: .\manage.ps1 quick rest
-.\manage.ps1 rest -Output D:\cases\pen
+.\manage.ps1 build                 # or: .\manage.ps1 quick web
+.\manage.ps1 web -Output D:\cases\pen
 # Swagger UI: http://127.0.0.1:8080/docs/
 
 # web analyzer, in another terminal
-.\manage.ps1 web
+.\manage.ps1 front
 # http://localhost:5173
 ```
 
@@ -71,7 +71,7 @@ Each phase delivers endpoints the frontend can use right away.
 | 3. Relations | Parent, subitems, referenced by / referencing, duplicates (same hash), similar images, similar faces | |
 | 4. State and analysis | Bookmarks (colors, comments, shortcuts), checked items, timeline (`TimelineResults`), map (`iped-geo`), communication graph, AI features | |
 | 5. Output | Export files / ZIP, CSV of the table, HTML report, keyword lists, indexed terms | |
-| Frontend | `iped-web`: search, filters, category / evidence / bookmark trees, table, gallery, viewer (preview, text, hex, metadata), check boxes and bookmarks | **First version** |
+| Frontend | `iped-web/frontend`: search, filters, category / evidence / bookmark trees, table, gallery, viewer (preview, text, hex, metadata), check boxes and bookmarks | **First version** |
 
 ## Phase 1 endpoints
 
@@ -162,14 +162,14 @@ Category counts are per leaf category as indexed; add them up along the tree of
 `400` (invalid filter, field, sort, page or query) and `404` (source or item
 not found) return a `text/plain` message naming the problem.
 
-## Code layout (`iped-rest/src/main/java/iped/rest`)
+## Code layout (`iped-web/src/main/java/iped/rest`)
 
 | Package | Contents |
 |---|---|
-| `iped.rest` | `Main` (server, Swagger UI), `Root` (`/` → `/docs/`) |
+| `iped.rest` | `Main` (server, Swagger UI, web analyzer, `/mcp`), `Root` (`/` → web analyzer, or `/docs/` if it is not in the build), `CaseFolders` (the `-s` option) |
 | `iped.rest.api` | JAX-RS resources (`*Resource`), registered and documented automatically |
 | `iped.rest.model` | Request and response DTOs (Swagger models) |
-| `iped.rest.service` | `CaseIndex` (search, sort, stored fields), `FieldCatalog` (fields, facets), `ApiErrors` |
+| `iped.rest.service` | `CaseIndex` (search, sort, stored fields), `FieldCatalog` (fields, facets), `BookmarkLock` (one bookmark change at a time), `ApiErrors` |
 
 Engine features reused: `QueryBuilder` and `IPEDSearcher` (search),
 `DocValuesSortKeys` (the sort of the result table), `IPEDSource.getCategoryTree()`,
